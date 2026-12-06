@@ -7,7 +7,7 @@ Chaque personne envoie ce texte au porteur du projet, par écrit (WhatsApp, SMS,
 > Je m'appelle [surnom]. J'accepte d'enregistrer ma voix en Waci pour le projet MONIA.
 > J'ai compris que :
 > - ces enregistrements servent à construire un traducteur gratuit entre le Waci et le français ;
-> - ils seront publiés librement sur Internet, pour que tout le monde puisse s'en servir, sans mon nom ;
+> - ils seront publiés librement sur Internet, pour que tout le monde puisse s'en servir gratuitement (sans usage commercial), sans mon nom ;
 > - je peux arrêter quand je veux ;
 > - je peux demander que mes enregistrements ne soient plus utilisés à l'avenir.
 > Je suis d'accord.

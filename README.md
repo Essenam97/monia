@@ -40,10 +40,12 @@ Les enregistrements audio ne sont **pas** dans ce dépôt : ils seront publiés 
 
 ## Licence
 
-À définir (code et données). Les licences des modèles et jeux de données utilisés sont listées dans [docs/decisions.md](docs/decisions.md).
+- **Code** : licence [MIT](LICENSE).
+- **Données** (phrases et enregistrements) : licence [CC BY-NC 4.0](LICENCE_DONNEES.md) — réutilisation libre en citant MONIA, sans usage commercial.
+- **Modèles entraînés** : ils suivront la licence du modèle de départ. Les licences des modèles et jeux de données utilisés sont listées dans [docs/decisions.md](docs/decisions.md).
 
 ---
 
 ## English summary
 
-**MONIA** is building a fully **speech-to-speech translator between Waci** (a Gbe language of Benin and Togo, ISO 639-3 `wci`) **and French**, in both directions, for users who neither read nor write. Waci has almost no digital resources: Meta's MMS models do not cover it for ASR or TTS, and no Waci–French parallel data exists. MONIA collects pairs of *written French sentence + spoken Waci* from native speakers (no Waci writing required), using a web recording app with automatic upload. Planned models: Waci speech → French text (speech translation), and French text → Waci speech, possibly using Omnilingual ASR transcriptions as an intermediate representation. The project is free and non-commercial; the collected data will be released openly without speaker names. Status: research and data-collection tooling done; pilot in progress.
+**MONIA** is building a fully **speech-to-speech translator between Waci** (a Gbe language of Benin and Togo, ISO 639-3 `wci`) **and French**, in both directions, for users who neither read nor write. Waci has almost no digital resources: Meta's MMS models do not cover it for ASR or TTS, and no Waci–French parallel data exists. MONIA collects pairs of *written French sentence + spoken Waci* from native speakers (no Waci writing required), using a web recording app with automatic upload. Planned models: Waci speech → French text (speech translation), and French text → Waci speech, possibly using Omnilingual ASR transcriptions as an intermediate representation. The project is free and non-commercial; the collected data will be released openly without speaker names. Code: MIT. Data: CC BY-NC 4.0. Status: research and data-collection tooling done; pilot in progress.
