@@ -281,8 +281,12 @@ except FileNotFoundError:
 print('GPU :', gpu or "PAS DE GPU -> Exécution > Modifier le type d'exécution > T4 GPU, puis Enregistrer")
 print('Python :', sys.version.split()[0])
 if sys.version_info >= (3, 13):
-    print("ATTENTION : Omnilingual ASR 0.2.0 demande Python 3.12 au plus. Dans « Modifier le type d'exécution »,")
-    print("choisissez une version d'environnement plus ancienne si Colab le propose, sinon prévenez l'ingénieur.")
+    raise RuntimeError(
+        "STOP : cette session Colab utilise Python " + sys.version.split()[0] + ", trop récent pour le modèle de Meta "
+        "(il lui faut Python 3.12 au plus).\n"
+        "À faire : menu Exécution > Modifier le type d'exécution > « Version de l'environnement d'exécution » : "
+        "choisissez une version de 2025 (pas « Dernière »), gardez T4 GPU, Enregistrer.\n"
+        "Puis Exécution > Tout exécuter. Si ce choix n'existe pas, prévenez l'ingénieur.")
 '''))
     c.append(md(r'''
 ### Étape 2 – Installer Omnilingual ASR
@@ -310,7 +314,8 @@ else:
         'apt-get -qq install -y libsndfile1 > /dev/null',
         'pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu126',
         'pip install -q "fairseq2[arrow]>=0.5.2,<=0.6.0" --extra-index-url https://fair.pkg.atmeta.com/fairseq2/whl/pt2.8.0/cu126',
-        'pip install -q omnilingual-asr==0.2.0',
+        # --ignore-requires-python : le paquet indique « Python <=3.12 », ce que pip refuse pour 3.12.x (ex. 3.12.11).
+        'pip install -q --ignore-requires-python omnilingual-asr==0.2.0',
     ]
     for cmd in commandes:
         print('>>>', cmd)
