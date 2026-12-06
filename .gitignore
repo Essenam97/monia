@@ -1,0 +1,18 @@
+# Outil de collecte : dépôt séparé (Essenam97/-monia-collecte)
+app_collecte/
+
+# Données audio et informations sur les personnes : jamais sur GitHub
+enregistrements/
+zips_recus/
+*.wav
+*.zip
+locuteurs.csv
+*surnom*
+
+# Contexte privé de travail
+CLAUDE.md
+.claude/
+
+# Fichiers techniques
+__pycache__/
+*.pyc
