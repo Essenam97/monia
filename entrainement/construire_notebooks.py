@@ -568,18 +568,25 @@ display(Audio(r['chemin_local']))
     c.append(md('### Étape 13 – Écouter, phrase par phrase, toutes les personnes\nPour chaque phrase dite par '
                 'plusieurs personnes ou en plusieurs façons : la phrase française, puis chaque voix avec sa transcription.'))
     c.append(code(r'''
-# Ce que fait cette cellule : affiche, pour chaque phrase répétée, toutes les voix et leurs transcriptions.
+# Ce que fait cette cellule : affiche, pour chaque phrase répétée, toutes les voix et leurs transcriptions
+# (ou, s'il n'y a encore qu'une seule personne, tous les enregistrements testés).
 # Durée : quelques secondes.
 groupes = {}
 for r in tableau:
     groupes.setdefault(r['id_phrase'], []).append(r)
-for i, g in groupes.items():
-    if len(g) < 2:
-        continue
+repetees = {i: g for i, g in groupes.items() if len(g) >= 2}
+if not repetees:
+    # Une seule personne pour l'instant : on affiche tous les enregistrements, un par un.
+    display(HTML('<p><b>Aucune phrase n\'est encore dite par plusieurs personnes : '
+                 'voici tous les enregistrements testés, chacun avec sa transcription.</b></p>'))
+    repetees = groupes
+for i, g in repetees.items():
     display(HTML('<hr><h4>%s – %s</h4>' % (i, g[0]['phrase_francaise'])))
     for r in g:
         display(HTML('<p>%s (façon %s) : <code>%s</code></p>' % (r['code_locuteur'], r['variante'], r['transcription'])))
         display(Audio(r['chemin_local']))
+if not groupes:
+    print("Le tableau est vide : la transcription n'a pas eu lieu. Remontez la page et cherchez un message rouge.")
 '''))
     c.append(md(r'''
 ### Étape 14 (facultative) – Comparer avec le modèle CTC 1B
