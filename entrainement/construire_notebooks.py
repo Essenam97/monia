@@ -607,7 +607,10 @@ if FAIRE_COMPARAISON_CTC:
     e_ctc = [s['similarite_entre_personnes'] for s in stab_ctc if s['similarite_entre_personnes'] is not None]
     print('CTC – bruit de fond :', _txt(similarite_reference(lignes_ctc)),
           '| même phrase, personnes différentes :', _txt(sum(e_ctc) / len(e_ctc) if e_ctc else None))
-    display(pd.DataFrame(tableau)[['id_phrase', 'code_locuteur', 'transcription', 'transcription_ctc', 'similarite_llm_ctc']])
+    pd.set_option('display.max_rows', None)
+    pd.set_option('display.max_colwidth', None)
+    display(pd.DataFrame(tableau)[['id_phrase', 'phrase_francaise', 'transcription', 'transcription_ctc',
+                                   'code_locuteur', 'similarite_llm_ctc']])
 '''))
     c.append(md(r'''
 ### Comment lire le résultat (à faire par le porteur)
