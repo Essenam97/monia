@@ -46,18 +46,21 @@ Réessayez plus tard (souvent le lendemain). Cela ne coûte rien.
 3. **Autorisation Google Drive** : une fenêtre demande « Autoriser ce notebook à accéder à vos fichiers Google Drive ? »
    → **Se connecter à Google Drive** → choisissez votre compte → cochez tout si on vous le demande → **Continuer / Autoriser**.
 4. **Autorisation Google Sheets** (lecture de la feuille `MONIA_suivi`) : une 2e fenêtre → **Autoriser** → même compte → **Autoriser**.
-5. **Notebook 01 seulement** : après l'étape d'installation (5 à 8 minutes), la session **redémarre toute seule**.
-   Colab peut afficher « Votre session a planté » : c'est **normal et voulu**. Faites alors une 2e fois
-   **Exécution → Tout exécuter**. Cette fois l'installation est sautée et tout continue jusqu'au bout.
-   Il faudra redonner les deux autorisations (points 3 et 4).
+5. **Notebook 01 seulement** : l'installation (étape 3) dure 5 à 10 minutes. Vous n'avez **rien à choisir** :
+   - avec le Python actuel de Colab (3.13 ou plus récent), le notebook installe un Python 3.12 séparé et
+     **continue tout seul, sans redémarrage** ;
+   - si un jour Colab revient à Python 3.12 ou moins, la session **redémarre toute seule** après l'installation
+     (Colab peut afficher « Votre session a planté » : c'est **normal et voulu**). Faites alors une 2e fois
+     **Exécution → Tout exécuter** ; l'installation est sautée et il faudra redonner les deux autorisations (points 3 et 4).
 6. Attendez. Une cellule en cours a un rond qui tourne à gauche ; une cellule finie a une coche verte.
    Ne fermez pas l'onglet pendant le calcul (vous pouvez faire autre chose sur le PC).
 7. Si une cellule affiche une erreur en rouge : faites une capture d'écran du message et envoyez-la à l'ingénieur.
 
-### Si la session plante pendant « Étape 8 – Charger le modèle » (notebook 01)
+### Si la mémoire manque pendant « Étape 9 – Charger le modèle et transcrire » (notebook 01)
 
-Message du type « Votre session a planté après avoir utilisé toute la RAM disponible » :
-dans la cellule de l'étape 8, remplacez `omniASR_LLM_1B_v2` par `omniASR_LLM_300M_v2` (un modèle plus petit),
+En général, rien à faire : le notebook passe tout seul au modèle plus petit `omniASR_LLM_300M_v2`.
+Seulement si Colab affiche « Votre session a planté après avoir utilisé toute la RAM disponible » :
+dans la cellule de l'étape 9, remplacez `omniASR_LLM_1B_v2` par `omniASR_LLM_300M_v2`,
 puis **Exécution → Tout exécuter**.
 
 ## 4. Où trouver les résultats

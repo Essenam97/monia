@@ -238,8 +238,15 @@ les fait transcrire, calcule des indicateurs de stabilité, et écrit le résult
 de sa transcription.
 
 **Matériel** : Colab **gratuit** avec GPU **T4** (≈ 15 Go de mémoire GPU). **Coût : 0 €.**
-**Durée totale estimée** : 25 à 40 minutes (dont 5 à 8 min d'installation et un redémarrage automatique).
+**Durée totale estimée** : 25 à 45 minutes (dont 5 à 10 min d'installation).
 Ce sont des estimations : le temps réel dépend de Colab ce jour-là.
+
+**Version de Python de Colab** : le modèle de Meta ne fonctionne qu'avec Python 3.10 à 3.12. Le notebook s'adapte
+tout seul, vous n'avez rien à choisir :
+- si Colab a **Python 3.13 ou plus récent** (cas actuel), le notebook installe **à côté** un Python 3.12 séparé
+  (dans `/content/py312`) et fait tourner le modèle dedans. **Pas de redémarrage.** Un seul « Tout exécuter » suffit ;
+- si Colab a **Python 3.12 ou moins**, il installe le modèle directement, puis la session **redémarre toute seule**
+  une fois : il faut alors refaire **Exécution → Tout exécuter**.
 
 **Modèle utilisé** : `omniASR_LLM_1B_v2` (version « LLM », qui accepte le code langue `wci_Latn`).
 Pourquoi pas le plus gros (`omniASR_LLM_7B_v2`) ? Meta indique ~17 Go de mémoire GPU pour lui : il ne tient pas sur
@@ -259,13 +266,18 @@ sur le Waci est **inconnue** : c'est justement ce qu'on teste.
 - Problème d'installation sur Colab (versions de PyTorch/CUDA) et solution : https://github.com/facebookresearch/omnilingual-asr/issues/11
 - Versions compatibles fairseq2 / PyTorch / CUDA : https://github.com/facebookresearch/fairseq2#variants
 - Paquet PyPI `omnilingual-asr` 0.2.0 (Python 3.10 à 3.12) : https://pypi.org/project/omnilingual-asr/
+- Paquets natifs fairseq2 pour PyTorch 2.8.0 / CUDA 12.6 (seulement Python 3.10, 3.11, 3.12) :
+  https://fair.pkg.atmeta.com/fairseq2/whl/pt2.8.0/cu126/fairseq2n/
+- Outil `uv` (installe un Python 3.12 séparé : `uv venv --python 3.12`, puis `uv pip install --python ...`) :
+  https://docs.astral.sh/uv/pip/environments/ et https://docs.astral.sh/uv/reference/cli/
 - Lecture d'une feuille Google depuis Colab (gspread) : https://colab.research.google.com/notebooks/io.ipynb
 
-**Licences** : Omnilingual ASR (code et modèles) Apache 2.0 ; fairseq2 MIT ; PyTorch BSD ; gspread MIT.
+**Licences** : Omnilingual ASR (code et modèles) Apache 2.0 ; fairseq2 MIT ; PyTorch BSD ; gspread MIT ;
+uv Apache 2.0 / MIT.
 
 **Comment l'utiliser** : vérifiez que le GPU T4 est choisi (menu **Exécution → Modifier le type d'exécution**),
-puis **Exécution → Tout exécuter**. Après l'installation, la session redémarre toute seule : relancez alors
-**Exécution → Tout exécuter** une 2e fois (l'installation est sautée).
+puis **Exécution → Tout exécuter**. Seulement si l'étape 3 annonce un redémarrage (Python 3.12 ou moins) :
+relancez **Exécution → Tout exécuter** une 2e fois (l'installation est alors sautée).
 '''))
     c.append(md('### Étape 1 – Vérifier qu\'on a bien un GPU\nSi le message dit « PAS DE GPU », allez dans **Exécution → '
                 'Modifier le type d\'exécution**, choisissez **T4 GPU**, **Enregistrer**, puis relancez.'))
@@ -281,63 +293,71 @@ except FileNotFoundError:
 print('GPU :', gpu or "PAS DE GPU -> Exécution > Modifier le type d'exécution > T4 GPU, puis Enregistrer")
 print('Python :', sys.version.split()[0])
 if sys.version_info >= (3, 13):
-    raise RuntimeError(
-        "STOP : cette session Colab utilise Python " + sys.version.split()[0] + ", trop récent pour le modèle de Meta "
-        "(il lui faut Python 3.12 au plus).\n"
-        "À faire : menu Exécution > Modifier le type d'exécution > « Version de l'environnement d'exécution » : "
-        "choisissez une version de 2025 (pas « Dernière »), gardez T4 GPU, Enregistrer.\n"
-        "Puis Exécution > Tout exécuter. Si ce choix n'existe pas, prévenez l'ingénieur.")
+    print("Information : ce Python est trop récent pour le modèle de Meta (il lui faut 3.12 au plus).")
+    print("Ce n'est PAS un problème : l'étape 3 installera un Python 3.12 séparé, sans redémarrage. Continuez.")
+else:
+    print("Information : ce Python convient au modèle. L'étape 3 l'installera directement, "
+          "puis la session redémarrera une fois.")
 '''))
     c.append(md(r'''
-### Étape 2 – Installer Omnilingual ASR
+### Étape 2 – Écrire le programme de transcription
+Cette cellule enregistre sur le disque de Colab le fichier `/content/transcrire_omnilingual.py` (copie exacte de
+`entrainement/transcrire_omnilingual.py`, testé sur le PC). Il sert à installer le modèle et à transcrire.
+Rien à modifier ; le message « Writing … » ou « Overwriting … » est normal.
+'''))
+    with open(os.path.join(ICI, 'transcrire_omnilingual.py'), encoding='utf-8') as f:
+        programme = f.read()
+    c.append(code('%%writefile /content/transcrire_omnilingual.py\n'
+                  '# Ce que fait cette cellule : écrit le programme de transcription sur le disque de Colab.\n'
+                  '# Durée : moins d\'une seconde. Rien à modifier ici.\n' + programme))
+    c.append(md(r'''
+### Étape 3 – Installer Omnilingual ASR
 Installe PyTorch 2.8 (version CUDA 12.6) + fairseq2 0.6 + `omnilingual-asr` 0.2.0, une combinaison indiquée comme
 compatible par fairseq2 et utilisée avec succès sur Colab (issue #11 du dépôt officiel).
-**Après l'installation, la session redémarre toute seule** (Colab peut afficher « La session a planté » : c'est voulu).
-Relancez alors **Exécution → Tout exécuter** : cette fois l'installation est sautée.
+
+- **Python 3.13 ou plus récent** (cas actuel de Colab) : tout est installé dans un Python 3.12 **séparé**
+  (`/content/py312`), grâce à l'outil `uv`. Des messages simples s'affichent à chaque étape.
+  **Pas de redémarrage** : continuez simplement (avec « Tout exécuter », la suite se lance toute seule).
+- **Python 3.12 ou moins** : installation directe, puis **la session redémarre toute seule**
+  (Colab peut afficher « La session a planté » : c'est voulu). Relancez alors **Exécution → Tout exécuter** :
+  cette fois l'installation est sautée.
+
+En cas d'échec, le message complet de l'erreur est affiché : copiez-le (à partir de « ÉCHEC ») et envoyez-le à l'ingénieur.
 '''))
     c.append(code(r'''
 # Ce que fait cette cellule : installe le modèle de Meta et ses outils (une seule fois par session Colab).
-# Durée : 5 à 8 minutes la première fois ; quelques secondes ensuite.
-import importlib.metadata as _md, os, subprocess, sys
+# Durée : 5 à 10 minutes la première fois (estimation) ; quelques secondes ensuite.
+import importlib, os, sys, time
+if '/content' not in sys.path:
+    sys.path.insert(0, '/content')
+import transcrire_omnilingual as tro
+importlib.reload(tro)   # au cas où l'étape 2 a été relancée
 
-def _version(paquet):
-    try:
-        return _md.version(paquet)
-    except _md.PackageNotFoundError:
-        return None
-
-if _version('omnilingual-asr') and (_version('torch') or '').startswith('2.8.0') and _version('fairseq2'):
-    print('Déjà installé : omnilingual-asr', _version('omnilingual-asr'), '/ torch', _version('torch'),
-          '/ fairseq2', _version('fairseq2'), '-> on continue.')
+if tro.besoin_python_separe():
+    print('Python', sys.version.split()[0], ": installation d'un Python 3.12 séparé pour le modèle.")
+    debut = time.time()
+    tro.installer_python_312()
+    print('\nInstallation terminée en %.0f min. PAS besoin de redémarrer : passez à la suite.' % ((time.time() - debut) / 60))
+elif tro.installation_directe_faite():
+    print('Déjà installé dans ce Python -> on continue.')
 else:
-    commandes = [
-        'apt-get -qq install -y libsndfile1 > /dev/null',
-        'pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu126',
-        'pip install -q "fairseq2[arrow]>=0.5.2,<=0.6.0" --extra-index-url https://fair.pkg.atmeta.com/fairseq2/whl/pt2.8.0/cu126',
-        # --ignore-requires-python : le paquet indique « Python <=3.12 », ce que pip refuse pour 3.12.x (ex. 3.12.11).
-        'pip install -q --ignore-requires-python omnilingual-asr==0.2.0',
-    ]
-    for cmd in commandes:
-        print('>>>', cmd)
-        r = subprocess.run(cmd, shell=True)
-        if r.returncode != 0:
-            raise RuntimeError("L'installation a échoué à cette commande : " + cmd +
-                               "\nCopiez le message d'erreur ci-dessus et envoyez-le à l'ingénieur.")
+    print('Python', sys.version.split()[0], ': installation directe dans ce Python.')
+    tro.installer_direct()
     print('\nInstallation terminée. La session va REDÉMARRER toute seule dans 3 secondes.')
     print('Ensuite : menu Exécution > Tout exécuter (une 2e fois).')
-    import time; time.sleep(3)
+    time.sleep(3)
     os.kill(os.getpid(), 9)
 '''))
-    c.append(md('### Étape 3 – Relier Google Drive\nAutorisez **le compte Google qui reçoit les enregistrements**.'))
+    c.append(md('### Étape 4 – Relier Google Drive\nAutorisez **le compte Google qui reçoit les enregistrements**.'))
     c.append(code(MONTER_DRIVE))
-    c.append(md('### Étape 4 – Lire la feuille de suivi\n2e autorisation (feuilles Google), même compte.'))
+    c.append(md('### Étape 5 – Lire la feuille de suivi\n2e autorisation (feuilles Google), même compte.'))
     c.append(code(LIRE_FEUILLE))
-    c.append(md('### Étape 5 – Charger les outils (rien à modifier)'))
+    c.append(md('### Étape 6 – Charger les outils (rien à modifier)'))
     c.append(code(cellule_outils("Ce que fait cette cellule : charge les fonctions de choix des enregistrements et de mesure de stabilité.")))
-    c.append(md('### Étape 6 – Charger la liste des phrases françaises'))
+    c.append(md('### Étape 7 – Charger la liste des phrases françaises'))
     c.append(code(LIRE_PHRASES))
     c.append(md(r'''
-### Étape 7 – Choisir jusqu'à 50 enregistrements
+### Étape 8 – Choisir jusqu'à 50 enregistrements
 On garde seulement les prises **actives** de la piste **waci** (le statut de la feuille fait foi), de locuteurs ayant
 donné leur accord. Priorité : phrases dites par plusieurs **personnes** (une personne = un code, même si elle a utilisé
 PC et iPhone), puis phrases dites en plusieurs façons, puis phrases qui partagent un mot français avec d'autres
@@ -407,70 +427,37 @@ if not choix:
     raise RuntimeError("Aucun enregistrement utilisable : lancez d'abord quelques enregistrements avec l'outil de collecte.")
 '''))
     c.append(md(r'''
-### Étape 8 – Charger le modèle
-Le modèle (8,5 Go) est téléchargé depuis les serveurs de Meta à chaque nouvelle session Colab.
+### Étape 9 – Charger le modèle et transcrire
+Le modèle (8,5 Go) est téléchargé depuis les serveurs de Meta à chaque nouvelle session Colab, chargé sur le GPU,
+puis il écoute chaque enregistrement et écrit ce qu'il entend, avec le code langue `wci_Latn`.
+Avec Python 3.13 ou plus, tout cela se passe dans le Python 3.12 séparé : ses messages s'affichent ici, décalés.
+Pendant le téléchargement, un message « ... en cours » apparaît chaque minute : c'est normal.
 
-**Si Colab affiche « Votre session a planté après avoir utilisé toute la RAM disponible »** : remplacez
-`omniASR_LLM_1B_v2` par `omniASR_LLM_300M_v2` (plus petit, 6,1 Go) dans la ligne `MODELE = ...`, puis
-**Exécution → Tout exécuter**.
+**Si la mémoire manque** :
+- mémoire du GPU insuffisante : le programme passe tout seul au modèle plus petit `omniASR_LLM_300M_v2` ;
+- avec Python 3.13 ou plus, si le programme est arrêté par manque de RAM, un 2e essai avec le 300M est fait tout seul ;
+- avec Python 3.12 ou moins, si Colab affiche « Votre session a planté après avoir utilisé toute la RAM disponible » :
+  remplacez `omniASR_LLM_1B_v2` par `omniASR_LLM_300M_v2` dans la ligne `MODELE = ...`, puis
+  **Exécution → Tout exécuter**.
 '''))
     c.append(code(r'''
-# Ce que fait cette cellule : télécharge et charge le modèle Omnilingual ASR sur le GPU.
-# Durée : 5 à 10 minutes (téléchargement de 8,5 Go puis chargement).
-import gc, time, torch
-from omnilingual_asr.models.inference.pipeline import ASRInferencePipeline
-from omnilingual_asr.models.wav2vec2_llama.lang_ids import supported_langs
-
-LANGUE = 'wci_Latn'
+# Ce que fait cette cellule : charge le modèle Omnilingual ASR sur le GPU et transcrit les enregistrements choisis.
+# Durée : 10 à 20 minutes (téléchargement de 8,5 Go + chargement + 3 à 10 min de calcul ; non mesurée sur T4).
+import sys, time
 MODELE = 'omniASR_LLM_1B_v2'
-assert LANGUE in supported_langs, 'wci_Latn absent de la liste des langues du modèle !'
-print(LANGUE, 'fait bien partie des', len(supported_langs), 'langues prises en charge.')
-
-# La T4 (génération 7.5) ne calcule pas efficacement en bfloat16 : on utilise float32 (plus de mémoire, mais sûr).
-majeur, mineur = torch.cuda.get_device_capability()
-TYPE = torch.bfloat16 if majeur >= 8 else torch.float32
-print('GPU :', torch.cuda.get_device_name(), '| précision choisie :', TYPE)
-
-def charger(carte):
-    debut = time.time()
-    pipe = ASRInferencePipeline(model_card=carte, device='cuda', dtype=TYPE)
-    print('Modèle', carte, 'chargé en %.0f s ; mémoire GPU utilisée : %.1f Go'
-          % (time.time() - debut, torch.cuda.memory_allocated() / 1e9))
-    return pipe
-
-try:
-    pipeline = charger(MODELE)
-except Exception as e:
-    # Si la version installée ne connaît pas encore les noms « _v2 », on essaie le nom de la 1re version.
-    print('Échec avec', MODELE, ':', repr(e)[:300])
-    if MODELE.endswith('_v2'):
-        MODELE = MODELE[:-3]
-        print('Nouvel essai avec', MODELE)
-        pipeline = charger(MODELE)
-    else:
-        raise
-'''))
-    c.append(md('### Étape 9 – Transcrire\nLe modèle écoute chaque enregistrement et écrit ce qu\'il entend, avec le '
-                'code langue `wci_Latn`.'))
-    c.append(code(r'''
-# Ce que fait cette cellule : transcrit les enregistrements choisis (par petits lots).
-# Durée : estimée à 3 à 10 minutes pour 50 enregistrements courts sur T4 (non mesurée : à confirmer).
+LANGUE = 'wci_Latn'
 TAILLE_LOT = 4
-debut = time.time()
-for k in range(0, len(choix), TAILLE_LOT):
-    lot = choix[k:k + TAILLE_LOT]
-    chemins = [p['chemin_local'] for p in lot]
-    try:
-        textes = pipeline.transcribe(chemins, lang=[LANGUE] * len(lot), batch_size=len(lot))
-    except torch.cuda.OutOfMemoryError:
-        torch.cuda.empty_cache()
-        textes = [pipeline.transcribe([ch], lang=[LANGUE], batch_size=1)[0] for ch in chemins]
-    for p, t in zip(lot, textes):
-        p['transcription'] = t
-    print('%d/%d transcrits (%.0f s)' % (min(k + TAILLE_LOT, len(choix)), len(choix), time.time() - debut))
-duree_transcription = time.time() - debut
+resultats_llm = tro.transcrire_selon_python([p['chemin_local'] for p in choix], MODELE, LANGUE, TAILLE_LOT,
+                                            sortie='/content/resultats_llm.json')
+if resultats_llm['modele'] != MODELE:
+    print('ATTENTION : modèle réellement utilisé :', resultats_llm['modele'], '(au lieu de', MODELE + ')')
+MODELE = resultats_llm['modele']
+for p in choix:
+    p['transcription'] = resultats_llm['transcriptions'].get(p['chemin_local'], '')
+duree_transcription = resultats_llm['duree_transcription_s']
 audio_total = sum(p['duree_reelle'] for p in choix)
-print('Terminé : %.0f s de calcul pour %.0f s d\'audio (%.2f s de calcul par seconde d\'audio).'
+print('Terminé avec', MODELE, '(précision %s, GPU %s).' % (resultats_llm['precision'], resultats_llm['gpu']))
+print('%.0f s de calcul pour %.0f s d\'audio (%.2f s de calcul par seconde d\'audio).'
       % (duree_transcription, audio_total, duree_transcription / max(audio_total, 1)))
 '''))
     c.append(md('### Étape 10 – Tableau des résultats, enregistré dans le Drive\nFichier : **Mon Drive → '
@@ -604,20 +591,13 @@ Résultat : `MONIA_resultats/test_omnilingual_ctc.csv`. Vous pouvez sauter cette
 # Durée : 3 à 6 minutes (téléchargement de 3,7 Go + calcul).
 FAIRE_COMPARAISON_CTC = True   # mettez False pour sauter
 if FAIRE_COMPARAISON_CTC:
-    del pipeline
-    gc.collect(); torch.cuda.empty_cache()
-    MODELE_CTC = 'omniASR_CTC_1B_v2'
-    try:
-        pipe_ctc = charger(MODELE_CTC)
-    except Exception as e:
-        print('Échec avec', MODELE_CTC, ':', repr(e)[:300])
-        MODELE_CTC = 'omniASR_CTC_1B'
-        pipe_ctc = charger(MODELE_CTC)
-    chemins = [r['chemin_local'] for r in tableau]
-    textes = []
-    for k in range(0, len(chemins), 8):
-        textes += pipe_ctc.transcribe(chemins[k:k + 8], batch_size=len(chemins[k:k + 8]))
-    for r, t in zip(tableau, textes):
+    # Même fonctionnement qu'à l'étape 9 (Python 3.12 séparé si Colab a Python 3.13 ou plus).
+    # Pas de code langue : les modèles CTC l'ignorent.
+    resultats_ctc = tro.transcrire_selon_python([r['chemin_local'] for r in tableau], 'omniASR_CTC_1B_v2', None, 8,
+                                                sortie='/content/resultats_ctc.json')
+    MODELE_CTC = resultats_ctc['modele']
+    for r in tableau:
+        t = resultats_ctc['transcriptions'].get(r['chemin_local'], '')
         r['transcription_ctc'] = t
         r['similarite_llm_ctc'] = round(similarite(r['transcription'], t), 3)
     ecrire_csv('test_omnilingual_ctc', tableau, ['id_phrase', 'phrase_francaise', 'code_locuteur', 'transcription',
@@ -663,7 +643,10 @@ def verifier(chemin):
         if cel['cell_type'] != 'code':
             continue
         src = ''.join(cel['source'])
-        if not src.lstrip().startswith('# Ce que fait cette cellule'):
+        explication = src
+        if src.startswith('%%writefile'):  # cellule qui écrit un fichier : l'explication est en 2e ligne
+            explication = src.split('\n', 1)[1]
+        if not explication.lstrip().startswith('# Ce que fait cette cellule'):
             print('  cellule %d : ne commence pas par le commentaire d\'explication' % n)
             erreurs += 1
         lignes = [('pass  # ' + l.strip()) if l.startswith(('!', '%')) else l for l in src.split('\n')]
