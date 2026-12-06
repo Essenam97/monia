@@ -34,6 +34,7 @@ INDEX_FAIRSEQ2 = 'https://fair.pkg.atmeta.com/fairseq2/whl/pt2.8.0/cu126'
 PAQUETS_TORCH = ['torch==2.8.0', 'torchaudio==2.8.0']
 PAQUET_FAIRSEQ2 = 'fairseq2[arrow]>=0.5.2,<=0.6.0'
 PAQUET_OMNI = 'omnilingual-asr==0.2.0'
+PAQUET_PYARROW = 'pyarrow==18.1.0'  # accepte NumPy 1.x et 2.x
 SCRIPT = os.path.abspath(__file__)
 
 
@@ -148,8 +149,14 @@ def installer_python_312(dossier=DOSSIER_PY312, afficher=print):
     if not ok:
         raise RuntimeError("L'installation de omnilingual-asr a échoué (voir le message complet au-dessus). "
                            "Copiez tout le texte à partir de « ÉCHEC » et envoyez-le à l'ingénieur.")
-    verif = ('import torch, fairseq2, omnilingual_asr; '
-             'print("torch", torch.__version__, "| fairseq2", fairseq2.__version__, "| GPU visible :", torch.cuda.is_available())')
+    # Les pyarrow récents exigent NumPy >= 2, alors que l'installation garde NumPy 1.26 (erreur vue sur Colab).
+    if not executer_etape('Ajustement de pyarrow (compatible NumPy 1.x)', uv_pip + [PAQUET_PYARROW], env=env,
+                          afficher=afficher):
+        raise RuntimeError("L'installation a échoué (voir le message complet au-dessus). "
+                           "Copiez tout le texte à partir de « ÉCHEC » et envoyez-le à l'ingénieur.")
+    verif = ('import importlib.metadata as md, torch, fairseq2, omnilingual_asr; '
+             'print("torch", md.version("torch"), "| fairseq2", md.version("fairseq2"), '
+             '"| omnilingual-asr", md.version("omnilingual-asr"), "| GPU visible :", torch.cuda.is_available())')
     if not executer_etape('Vérification de l\'installation', [python, '-s', '-c', verif], env=env, afficher=afficher,
                           montrer_sortie=True):
         raise RuntimeError("Le Python 3.12 est installé mais n'arrive pas à charger le modèle (voir au-dessus). "
@@ -178,6 +185,7 @@ def installer_direct(afficher=print):
         ('Installation de fairseq2 0.6', pip + [PAQUET_FAIRSEQ2, '--extra-index-url', INDEX_FAIRSEQ2]),
         # --ignore-requires-python : le paquet indique « Python <=3.12 », ce que pip refuse pour 3.12.x (ex. 3.12.11).
         ('Installation de omnilingual-asr 0.2.0', pip + ['--ignore-requires-python', PAQUET_OMNI]),
+        ('Ajustement de pyarrow (compatible NumPy 1.x)', pip + [PAQUET_PYARROW]),
     ]
     for titre, cmd in etapes:
         if not executer_etape(titre, cmd, afficher=afficher):
