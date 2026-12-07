@@ -7,13 +7,28 @@ scripts qui préparent les données.
 |---|---|---|
 | `00_ranger_les_enregistrements.ipynb` | Range les enregistrements reçus dans Drive au format du projet et écrit un rapport de contrôle | Non |
 | `01_test_omnilingual_waci.ipynb` | Teste si le modèle Omnilingual ASR de Meta écrit le Waci de façon stable | Oui (T4 gratuit) |
+| `02_pilote_waci_vers_francais.ipynb` | **Pilote** : Waci parlé → Omnilingual ASR → Waci écrit → NLLB-200 affiné → français écrit ; mesure avant/après, tableau d'écoute, modèle rangé dans le Drive | Oui (T4 gratuit) |
 | `importer_depuis_drive.py` | Sur le PC : copie les données rangées (téléchargées depuis Drive) dans `MONIA\enregistrements\` et écrit `docs\controle_donnees.md` | – |
 | `stabilite.py` | Fonctions de choix des enregistrements et de mesure de stabilité (utilisées par le notebook 01) | – |
+| `pilote.py` | Fonctions du notebook 02 : contrôle, cache des transcriptions, nettoyage du Waci écrit, découpage entraînement / test | – |
+| `transcrire_omnilingual.py`, `traduction_nllb.py` | Programmes recopiés dans Colab par les notebooks 01 et 02 (transcription ; traduction et affinage NLLB) | – |
 | `construire_notebooks.py`, `tests\` | Pour l'ingénieur seulement (fabrique les notebooks, vérifie le code). Le porteur n'y touche pas. | – |
 
 ---
 
-## 1. Ouvrir un notebook dans Colab depuis le PC
+## 1. Ouvrir un notebook dans Colab
+
+### Le plus simple : lien direct (notebook 02)
+
+Cliquez sur ce lien (Chrome ou Edge), connecté au **compte Google qui reçoit les enregistrements** :
+
+**https://colab.research.google.com/github/Essenam97/monia/blob/main/entrainement/02_pilote_waci_vers_francais.ipynb**
+
+Le lien ne marche que si le fichier a été envoyé sur GitHub (dépôt `Essenam97/monia`). Sinon, utilisez la méthode
+ci-dessous. Pour garder vos réglages, faites ensuite **Fichier → Enregistrer une copie dans Drive**.
+
+### Depuis le PC (importer le fichier)
+
 
 1. Ouvrez Google Chrome (ou Edge) et allez sur **https://colab.research.google.com**.
 2. Si besoin, cliquez **Se connecter** en haut à droite et choisissez **le compte Google qui reçoit les
@@ -27,13 +42,13 @@ scripts qui préparent les données.
 
 > Si l'ingénieur vous envoie une nouvelle version du notebook, refaites les étapes 3 et 4 (importer à nouveau).
 
-## 2. Choisir le GPU T4 gratuit (seulement pour le notebook 01)
+## 2. Choisir le GPU T4 gratuit (notebooks 01 et 02)
 
 1. Menu **Exécution** (en haut) → **Modifier le type d'exécution**.
 2. Sous « Accélérateur matériel », cliquez **T4 GPU**.
 3. Cliquez **Enregistrer**.
 
-Le notebook 01 demande déjà la T4 tout seul, mais vérifiez quand même.
+Les notebooks 01 et 02 demandent déjà la T4 tout seuls, mais vérifiez quand même.
 Pour le notebook 00, laissez **CPU** (pas besoin de GPU : ça économise votre quota gratuit).
 
 Si Colab affiche « Impossible de se connecter à un backend GPU » : le quota gratuit du jour est épuisé.
@@ -55,6 +70,8 @@ Réessayez plus tard (souvent le lendemain). Cela ne coûte rien.
 6. Attendez. Une cellule en cours a un rond qui tourne à gauche ; une cellule finie a une coche verte.
    Ne fermez pas l'onglet pendant le calcul (vous pouvez faire autre chose sur le PC).
 7. Si une cellule affiche une erreur en rouge : faites une capture d'écran du message et envoyez-la à l'ingénieur.
+   Pour le notebook 02 : menu **Fichier → Télécharger → Télécharger le fichier .ipynb** et envoyez ce fichier
+   (il contient tous les messages).
 
 ### Si la mémoire manque pendant « Étape 9 – Charger le modèle et transcrire » (notebook 01)
 
@@ -74,6 +91,12 @@ Allez sur **https://drive.google.com** → **Mon Drive**.
 | `MONIA_resultats/test_omnilingual.csv` | Tableau du test : id, phrase française, locuteur, transcription automatique (notebook 01) |
 | `MONIA_resultats/stabilite_phrases.csv` | Même phrase, personnes différentes : ressemblance des transcriptions (0 à 1) |
 | `MONIA_resultats/mots_recurrents.csv` | Mots français (« eau », « marché »…) et suites de lettres Waci qui reviennent |
+| `MONIA_resultats/controle_donnees_pilote.md` | Contrôle des fichiers utilisés par le pilote (notebook 02) |
+| `MONIA_resultats/transcriptions_waci.csv` | **Cache** : Waci écrit par Omnilingual pour chaque prise (notebook 02 n'ajoute que les nouvelles) |
+| `MONIA_resultats/decoupage_test.csv` | Numéros des phrases du **test** (jamais montrées au modèle) et personne mise de côté |
+| `MONIA_resultats/pilote_scores.csv` | Historique des scores BLEU / chrF avant et après affinage |
+| `MONIA_resultats/pilote_traductions_<date>.csv` | Test : phrase attendue, Waci écrit, traduction avant / après, colonne `jugement_porteur` |
+| `MONIA_modeles/nllb600M_waci_fr_<date>/` | Modèle affiné (~1,2 Go) + `INFO_MODELE.md` (licence CC-BY-NC 4.0, réglages, scores) |
 
 Pour lire un `.csv` : double-clic dessus dans Drive, puis en haut **Ouvrir avec → Google Sheets**.
 Chaque nouveau passage garde aussi une copie datée (ex. `test_omnilingual_20261206_1530.csv`).
@@ -123,6 +146,7 @@ Aucune bibliothèque à installer : le script n'utilise que Python (déjà prés
 |---|---|---|---|
 | 00 – ranger et contrôler | Colab gratuit, CPU | 5 à 15 min (≈ 1 s par nouveau fichier) | 0 € |
 | 01 – test Omnilingual (50 enregistrements) | Colab gratuit, GPU T4 | 25 à 40 min au total : installation 5–8 min, téléchargement + chargement du modèle 5–10 min, transcription 3–10 min, comparaison CTC facultative 3–6 min | 0 € |
+| 02 – pilote Waci → français (100 à 300 phrases) | Colab gratuit, GPU T4 | 1re fois : 40 à 70 min (contrôle 3–10, installation Omnilingual 5–10, téléchargement du modèle + transcription 15–30, NLLB : chargement 2–5, mesure avant 1–3, affinage 3–10, mesure après 1–3, sauvegarde 2–5). Fois suivantes (transcriptions en cache) : 15 à 25 min | 0 € |
 
 Ce sont des **estimations** (le calcul sur T4 n'a pas pu être mesuré ici) ; le notebook affiche le temps réel.
 
@@ -144,10 +168,16 @@ transcriptions), soit **moins de 1 dollar US**. Cela demanderait un compte payan
 | fairseq2 | bibliothèque utilisée par Omnilingual ASR | MIT |
 | PyTorch 2.8.0 | calcul sur GPU | BSD-3-Clause |
 | gspread | lecture de la feuille Google | MIT |
+| NLLB-200 `facebook/nllb-200-distilled-600M` (Meta) | traduction Waci écrit → français, affiné dans le notebook 02 (code source `ewe_Latn`) | **CC-BY-NC 4.0** ([fiche](https://huggingface.co/facebook/nllb-200-distilled-600M)) ; le modèle affiné garde cette licence |
+| transformers (Hugging Face) | chargement et affinage de NLLB | Apache 2.0 |
+| sacrebleu | scores BLEU et chrF | Apache-2.0 ([dépôt](https://github.com/mjpost/sacrebleu)) |
 
 ## 8. Pour l'ingénieur
 
 - Les parties « OUTILS » de `importer_depuis_drive.py` et `stabilite.py` sont recopiées dans les notebooks par
   `python entrainement\construire_notebooks.py`, qui vérifie aussi le JSON et la syntaxe de chaque cellule.
   **Modifier les `.py`, puis relancer ce script** — ne pas modifier les `.ipynb` à la main.
-- Tests (faux fichiers WAV dans un dossier temporaire, sans Internet) : `python entrainement\tests\test_outils.py`.
+- Tests (faux fichiers WAV dans un dossier temporaire, sans Internet) :
+  `python -m unittest discover -s entrainement\tests` (outils, transcription avec faux modèle, pilote).
+- `transcrire_omnilingual.py` et `traduction_nllb.py` sont recopiés tels quels dans les notebooks (cellules `%%writefile`).
+- Notebook 02 : la partie « OUTILS » de `pilote.py` est recopiée avec celle de `importer_depuis_drive.py`.

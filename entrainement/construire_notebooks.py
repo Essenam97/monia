@@ -28,9 +28,9 @@ def outils(nom_module):
     return imports, corps
 
 
-def cellule_outils(titre):
+def cellule_outils(titre, modules=('importer_depuis_drive.py', 'stabilite.py')):
     imports, corps = [], []
-    for m in ('importer_depuis_drive.py', 'stabilite.py'):
+    for m in modules:
         i, c = outils(m)
         imports += [x for x in i if x not in imports]
         corps += ['', '# ---------- copie de entrainement/%s (partie OUTILS) ----------' % m] + c
@@ -635,6 +635,497 @@ US, voir `entrainement/LISEZMOI.md`) — **seulement avec votre accord**.
 
 
 # ======================================================================================
+# Notebook 02 : pilote Waci parlé -> (Omnilingual ASR) -> Waci écrit -> (NLLB affiné) -> français écrit
+# ======================================================================================
+
+def cellule_ecrire_fichier(nom_fichier, explication):
+    """Cellule %%writefile qui recopie un fichier .py du projet sur le disque de Colab."""
+    with open(os.path.join(ICI, nom_fichier), encoding='utf-8') as f:
+        programme = f.read()
+    return code('%%%%writefile /content/%s\n# Ce que fait cette cellule : %s\n'
+                '# Durée : moins d\'une seconde. Rien à modifier ici.\n' % (nom_fichier, explication) + programme)
+
+
+def notebook_02():
+    c = []
+    c.append(md(r'''
+# MONIA – 02 : pilote « Waci parlé → français écrit »
+
+**Ce que fait ce notebook**, de haut en bas :
+
+1. il lit la feuille `MONIA_suivi` (prises **actives**, piste **waci**, locuteurs dont le consentement est **oui** ;
+   le surnom n'est jamais lu) et contrôle chaque fichier WAV du Drive (vide, trop court, silence, mauvais format) ;
+2. il fait écrire chaque enregistrement Waci par **Omnilingual ASR** (code `wci_Latn`), **sans entraînement**.
+   Les transcriptions sont gardées dans **Mon Drive → MONIA_resultats → transcriptions_waci.csv** : la fois
+   suivante, seules les **nouvelles** prises sont transcrites ;
+3. il nettoie un peu ce « Waci écrit par la machine » (minuscules, `ð`→`ɖ`, espaces) ;
+4. il met de côté, **pour toujours**, environ 15 % des phrases (le **test**) : le modèle ne les voit jamais pendant
+   l'apprentissage. Quand il y a au moins 3 personnes, une personne entière est aussi mise de côté ;
+5. il mesure le traducteur **NLLB-200** de Meta tel quel (en faisant comme si le Waci était de l'éwé), puis
+   l'**affine** (le règle) sur nos paires « Waci écrit par la machine → phrase française », puis le mesure à nouveau
+   sur **le même test** ;
+6. il affiche un tableau « phrase française attendue / traduction obtenue / audio » pour que **vous** écoutiez et jugiez ;
+7. il range le modèle réglé dans **Mon Drive → MONIA_modeles**, avec un fichier d'information et de licence.
+
+**Chaîne utilisée** : Waci parlé → *Omnilingual ASR* → Waci écrit (automatique) → *NLLB-200 affiné* → français écrit.
+
+**Soyons honnêtes sur le résultat attendu.** Avec 100 à 300 phrases, le traducteur apprendra surtout les mots
+fréquents (merci, riz, poisson, marché…) et des tournures proches de celles du corpus. Sur des phrases **nouvelles**
+(le test), les traductions seront souvent approximatives ou fausses. Aucun résultat publié n'existe pour ce cas
+précis (Waci, quelques centaines de phrases) : ce pilote sert à **mesurer le point de départ** et à vérifier que
+toute la chaîne fonctionne, pas à obtenir un traducteur utilisable.
+
+**Matériel** : Colab **gratuit**, GPU **T4**. **Coût : 0 €.**
+**Durée totale estimée** (estimation, non mesurée) : **40 à 70 minutes** la 1re fois (installation et transcription
+de toutes les prises) ; **15 à 25 minutes** les fois suivantes (les transcriptions sont déjà en cache).
+
+**En cas d'erreur** (texte rouge) : ne fermez pas l'onglet ; menu **Fichier → Télécharger → Télécharger le
+fichier .ipynb**, et envoyez ce fichier à l'ingénieur (il contient le message d'erreur).
+
+**Comment l'utiliser** : vérifiez que le GPU T4 est choisi (**Exécution → Modifier le type d'exécution → T4 GPU**),
+puis **Exécution → Tout exécuter**, et acceptez les deux autorisations Google (Drive, puis feuilles Google).
+
+**Modèles et licences** (vérifiées le 7 décembre 2026)
+- Omnilingual ASR `omniASR_LLM_1B_v2` (Meta) : Apache 2.0 — https://github.com/facebookresearch/omnilingual-asr
+- NLLB-200 `facebook/nllb-200-distilled-600M` (Meta) : **CC-BY-NC 4.0** (usage non commercial ; le modèle réglé
+  garde cette licence). `ewe_Latn` et `fra_Latn` font partie de ses langues ; entrées limitées à 512 jetons ;
+  Meta le présente comme un modèle de recherche, « pas pour la production ».
+  https://huggingface.co/facebook/nllb-200-distilled-600M
+- Mode d'emploi NLLB (src_lang, forced_bos_token_id, text_target) : https://huggingface.co/docs/transformers/model_doc/nllb
+- sacrebleu (scores BLEU et chrF) : Apache-2.0 — https://github.com/mjpost/sacrebleu
+- transformers (Hugging Face) : Apache 2.0 ; PyTorch : BSD-3-Clause ; gspread : MIT ; uv : Apache 2.0 / MIT.
+'''))
+    c.append(md(r'''
+### Étape 1 – Vérifier le GPU et préparer les messages d'erreur
+Si le message dit « PAS DE GPU » : **Exécution → Modifier le type d'exécution → T4 GPU → Enregistrer**, puis relancez.
+Cette cellule ajoute aussi un conseil en français sous chaque erreur.
+'''))
+    c.append(code(r'''
+# Ce que fait cette cellule : vérifie la carte graphique (GPU) et la version de Python, et ajoute un conseil
+# en français sous chaque erreur. Durée : quelques secondes.
+import subprocess, sys
+from IPython import get_ipython
+
+def _conseil_erreur(shell, etype, evalue, tb, tb_offset=None):
+    shell.showtraceback((etype, evalue, tb), tb_offset=tb_offset)
+    print('\n' + '=' * 78)
+    print("UNE ERREUR S'EST PRODUITE dans cette cellule (texte rouge au-dessus).")
+    print('Message :', evalue)
+    print("Que faire : ne fermez pas l'onglet. Menu Fichier > Télécharger > Télécharger le fichier .ipynb,")
+    print("puis envoyez ce fichier à l'ingénieur (il contient le message d'erreur).")
+    print('=' * 78)
+    return None
+get_ipython().set_custom_exc((Exception,), _conseil_erreur)
+
+try:
+    r = subprocess.run(['nvidia-smi', '--query-gpu=name,memory.total', '--format=csv,noheader'], capture_output=True, text=True)
+    gpu = r.stdout.strip() if r.returncode == 0 else ''
+except FileNotFoundError:
+    gpu = ''
+print('GPU :', gpu or "PAS DE GPU -> Exécution > Modifier le type d'exécution > T4 GPU, puis Enregistrer")
+print('Python :', sys.version.split()[0])
+if not gpu:
+    raise RuntimeError("Pas de GPU : choisissez T4 GPU (Exécution > Modifier le type d'exécution), puis relancez tout.")
+'''))
+    c.append(md(r'''
+### Étape 2 – Écrire les deux programmes du pilote sur le disque de Colab
+- `transcrire_omnilingual.py` : installe et fait tourner Omnilingual ASR (même fichier que le notebook 01) ;
+- `traduction_nllb.py` : charge NLLB, traduit, l'affine et le sauvegarde.
+
+Rien à modifier ; les messages « Writing … » ou « Overwriting … » sont normaux.
+'''))
+    c.append(cellule_ecrire_fichier('transcrire_omnilingual.py', 'écrit le programme de transcription (Omnilingual ASR).'))
+    c.append(cellule_ecrire_fichier('traduction_nllb.py', 'écrit le programme de traduction et d\'affinage (NLLB-200).'))
+    c.append(md('### Étape 3 – Relier Google Drive\nAutorisez **le compte Google qui reçoit les enregistrements**.'))
+    c.append(code(MONTER_DRIVE))
+    c.append(md('### Étape 4 – Lire la feuille de suivi\n2e autorisation (feuilles Google), même compte. '
+                'Le surnom (colonne privée) est oublié tout de suite.'))
+    c.append(code(LIRE_FEUILLE))
+    c.append(md('### Étape 5 – Charger les outils (rien à modifier)\nFonctions testées sur le PC : choix et contrôle '
+                'des enregistrements, cache, nettoyage du Waci écrit, découpage entraînement / test.'))
+    c.append(code(cellule_outils("Ce que fait cette cellule : charge les fonctions de contrôle, de cache, de nettoyage et de découpage.",
+                                 modules=('importer_depuis_drive.py', 'pilote.py'))))
+    c.append(md('### Étape 6 – Charger la liste des phrases françaises'))
+    c.append(code(LIRE_PHRASES))
+    c.append(md(r'''
+### Étape 7 – Choisir et contrôler les enregistrements
+On garde les prises **actives** de la piste **waci**, de locuteurs ayant dit **oui** au consentement (la feuille fait
+foi). Une seule prise par (locuteur, phrase, façon de dire) : la plus récente. Chaque fichier est contrôlé :
+- **écartés** : fichier vide ou illisible, mauvais format, silence, trop court (< 0,8 s), trop long pour le modèle (≥ 40 s) ;
+- **gardés mais signalés** : son très faible, saturé, anormalement long (30 à 40 s).
+
+Le rapport est écrit dans **Mon Drive → MONIA_resultats → controle_donnees_pilote.md** (copie datée gardée).
+'''))
+    c.append(code(r'''
+# Ce que fait cette cellule : choisit les enregistrements utilisables, contrôle chaque fichier et écrit le rapport.
+# Durée : environ 1 seconde par fichier (lecture dans Google Drive), soit 3 à 10 minutes la 1re fois.
+import os, shutil, datetime
+from IPython.display import Markdown, display
+DOSSIER_RESULTATS = os.path.join(MON_DRIVE, 'MONIA_resultats')
+os.makedirs(DOSSIER_RESULTATS, exist_ok=True)
+DATE = datetime.datetime.now().strftime('%Y%m%d_%H%M')
+
+trouvees, manquantes = prises_utilisables(lignes_vers_dicts(lignes_prises), lignes_vers_dicts(lignes_locuteurs),
+                                          DOSSIER_SOURCE)
+print('Prises actives Waci (locuteurs d\'accord) trouvées :', len(trouvees), '| fichiers introuvables :', len(manquantes))
+gardees, ecartees = trier_par_controle(trouvees)
+rapport = rapport_controle_pilote(gardees, ecartees, manquantes, phrases)
+chemin_rapport = os.path.join(DOSSIER_RESULTATS, 'controle_donnees_pilote.md')
+with open(chemin_rapport, 'w', encoding='utf-8') as f:
+    f.write(rapport + '\n')
+shutil.copyfile(chemin_rapport, os.path.join(DOSSIER_RESULTATS, 'controle_donnees_pilote_%s.md' % DATE))
+display(Markdown(rapport))
+gardees = [p for p in gardees if p['id_phrase'] in phrases]   # il faut la phrase française
+if not gardees:
+    raise RuntimeError("Aucun enregistrement utilisable. Enregistrez des phrases avec l'outil de collecte, puis relancez.")
+'''))
+    c.append(md(r'''
+### Étape 8 – Voir ce qui est déjà transcrit (cache)
+Les transcriptions déjà faites sont relues dans `MONIA_resultats/transcriptions_waci.csv`. La 1re fois, celles du
+notebook 01 (`test_omnilingual.csv`, même modèle) sont reprises. Seules les prises **nouvelles** seront transcrites.
+Mettez `RETRANSCRIRE_TOUT = True` seulement si l'ingénieur le demande (l'ancien fichier est alors gardé avec une date).
+'''))
+    c.append(code(r'''
+# Ce que fait cette cellule : relit le cache des transcriptions et liste les prises à transcrire.
+# Durée : quelques secondes (+ environ 1 seconde par nouvelle prise copiée sur le disque de Colab).
+MODELE_ASR = 'omniASR_LLM_1B_v2'
+LANGUE_ASR = 'wci_Latn'
+RETRANSCRIRE_TOUT = False
+CHEMIN_CACHE = os.path.join(DOSSIER_RESULTATS, 'transcriptions_waci.csv')
+if RETRANSCRIRE_TOUT and os.path.exists(CHEMIN_CACHE):
+    os.rename(CHEMIN_CACHE, CHEMIN_CACHE.replace('.csv', '_ancien_%s.csv' % DATE))
+cache = lire_cache(CHEMIN_CACHE)
+if not cache:
+    cache = reprendre_test_omnilingual(os.path.join(DOSSIER_RESULTATS, 'test_omnilingual.csv'), MODELE_ASR)
+    if cache:
+        print(len(cache), 'transcription(s) reprise(s) du notebook 01.')
+        ecrire_cache(CHEMIN_CACHE, cache)
+a_transcrire = prises_a_transcrire(gardees, cache)
+print('Déjà transcrites :', len(gardees) - len(a_transcrire), '| à transcrire maintenant :', len(a_transcrire))
+DOSSIER_AUDIO = '/content/audio_pilote'
+os.makedirs(DOSSIER_AUDIO, exist_ok=True)
+for p in a_transcrire:
+    p['chemin_local'] = os.path.join(DOSSIER_AUDIO, p['code_locuteur'] + '__' + p['nom_fichier'])
+    if not os.path.exists(p['chemin_local']):
+        shutil.copyfile(p['chemin_drive'], p['chemin_local'])
+'''))
+    c.append(md(r'''
+### Étape 9 – Installer Omnilingual ASR (seulement s'il y a des prises nouvelles)
+Même installation que le notebook 01 : avec le Python actuel de Colab (3.13 ou plus), un Python 3.12 **séparé**
+est installé dans `/content/py312` ; **pas de redémarrage**. Si tout est déjà en cache, cette étape est sautée.
+Si Colab avait Python 3.12 ou moins : la session redémarre toute seule une fois, relancez alors **Tout exécuter**.
+'''))
+    c.append(code(r'''
+# Ce que fait cette cellule : installe Omnilingual ASR si des prises nouvelles doivent être transcrites.
+# Durée : 5 à 10 minutes la 1re fois dans la session (estimation) ; 0 seconde si rien à transcrire.
+import importlib, time
+if '/content' not in sys.path:
+    sys.path.insert(0, '/content')
+import transcrire_omnilingual as tro
+importlib.reload(tro)
+if not a_transcrire:
+    print('Rien de nouveau à transcrire : installation sautée.')
+elif tro.besoin_python_separe():
+    print('Python', sys.version.split()[0], ": installation d'un Python 3.12 séparé pour Omnilingual ASR.")
+    debut = time.time()
+    tro.installer_python_312()
+    print('Installation terminée en %.0f min. Pas besoin de redémarrer.' % ((time.time() - debut) / 60))
+elif tro.installation_directe_faite():
+    print('Déjà installé dans ce Python -> on continue.')
+else:
+    tro.installer_direct()
+    print('\nInstallation terminée. La session va REDÉMARRER toute seule dans 3 secondes.')
+    print('Ensuite : menu Exécution > Tout exécuter (une 2e fois).')
+    time.sleep(3)
+    os.kill(os.getpid(), 9)
+'''))
+    c.append(md(r'''
+### Étape 10 – Transcrire les prises nouvelles et les ajouter au cache
+Le modèle (8,5 Go) est téléchargé, chargé sur le GPU, puis écrit chaque enregistrement en Waci (`wci_Latn`).
+Si quelque chose s'arrête en route, les transcriptions déjà faites sont **quand même** gardées dans le cache.
+'''))
+    c.append(code(r'''
+# Ce que fait cette cellule : transcrit les prises nouvelles avec Omnilingual ASR et met à jour le cache.
+# Durée : 0 seconde si rien de nouveau ; sinon 10 à 15 min (téléchargement + chargement) + environ 1 à 2 s par prise
+# (estimation pour la T4, non mesurée).
+SORTIE_ASR = '/content/resultats_pilote_asr.json'
+if a_transcrire:
+    par_chemin = {p['chemin_local']: p for p in a_transcrire}
+    def _vers_cache(res):
+        textes = {par_chemin[ch]['uid']: t for ch, t in (res.get('transcriptions') or {}).items() if ch in par_chemin}
+        cache.update(lignes_cache(a_transcrire, textes, res.get('modele', MODELE_ASR), LANGUE_ASR))
+        ecrire_cache(CHEMIN_CACHE, cache)
+        return len(textes)
+    try:
+        res = tro.transcrire_selon_python(list(par_chemin), MODELE_ASR, LANGUE_ASR, 4, sortie=SORTIE_ASR)
+    except Exception:
+        if os.path.exists(SORTIE_ASR):
+            print('Transcriptions sauvées avant l\'arrêt :', _vers_cache(tro.lire_json(SORTIE_ASR)))
+        raise
+    print('Nouvelles transcriptions ajoutées au cache :', _vers_cache(res), '(modèle %s)' % res['modele'])
+    if res['modele'] != MODELE_ASR:
+        print('ATTENTION : le modèle plus petit', res['modele'], 'a été utilisé (manque de mémoire).')
+modeles_utilises = sorted({cache[p['uid']]['modele'] for p in gardees if p['uid'] in cache})
+print('Prises transcrites disponibles :', sum(1 for p in gardees if p['uid'] in cache), '/', len(gardees),
+      '| modèle(s) :', ', '.join(modeles_utilises))
+'''))
+    c.append(md(r'''
+### Étape 11 – Nettoyer le Waci écrit et découper entraînement / validation / test
+**Nettoyage** (fonction `normaliser_waci`) : minuscules ; `ð` et `đ` → `ɖ` (lettres étrangères vues au test n°1) ;
+ponctuation enlevée ; espaces simplifiés. On **garde** les lettres `ɖ ɛ ɔ ŋ ƒ ɣ ʋ`, les accents (tons) et le tilde.
+On **ne fusionne pas** `d` et `ɖ` : ce sont deux sons différents en éwé et en Waci, même si la machine les mélange parfois.
+
+**Découpage par phrase** (numéro `id`), avec une graine fixe (2026) :
+- **test** ≈ 15 % des phrases : **jamais** montrées au modèle pendant l'apprentissage. Toutes les voix d'une phrase
+  de test restent dans le test. Une phrase entrée une fois dans le test y reste pour toujours (liste gardée dans
+  `MONIA_resultats/decoupage_test.csv`) ;
+- **validation** ≈ 10 % des autres phrases : sert seulement à décider quand arrêter l'apprentissage (arrêt précoce) ;
+- **entraînement** : le reste.
+- Avec **au moins 3 personnes**, une personne (jamais la voix principale) est mise entièrement de côté :
+  ses enregistrements ne servent qu'au test (`test_locuteur` = voix jamais entendue).
+'''))
+    c.append(code(r'''
+# Ce que fait cette cellule : nettoie les transcriptions, découpe en entraînement / validation / test et le vérifie.
+# Durée : quelques secondes.
+import pandas as pd
+CHEMIN_DECOUPAGE = os.path.join(DOSSIER_RESULTATS, 'decoupage_test.csv')
+lignes = []
+for p in gardees:
+    if p['uid'] in cache:
+        d = dict(cache[p['uid']])
+        d.update({'code_locuteur': p['code_locuteur'], 'id_phrase': p['id_phrase'], 'chemin_drive': p['chemin_drive']})
+        lignes.append(d)
+ids_test_deja, personne_deja = lire_decoupage(CHEMIN_DECOUPAGE)
+affectation = decouper_ids([l['id_phrase'] for l in lignes], ids_test_deja=ids_test_deja)
+PERSONNE_TEST = choisir_personne_test(lignes, deja=personne_deja)
+ecrire_decoupage(CHEMIN_DECOUPAGE, affectation, PERSONNE_TEST, phrases, ids_test_deja=ids_test_deja)
+paires = construire_paires(lignes, phrases, affectation, PERSONNE_TEST)
+problemes = verifier_separation(paires)
+if problemes:
+    raise RuntimeError('Le test n\'est pas bien séparé : ' + ' ; '.join(problemes[:5]))
+entrainement = [p for p in paires if p['ensemble'] == 'entrainement']
+validation = [p for p in paires if p['ensemble'] == 'validation']
+test = [p for p in paires if p['ensemble'] in ('test', 'test_locuteur')]
+comptes = compter(paires)
+print('Vérification : aucune phrase de test et aucune personne mise de côté dans l\'entraînement. OK.')
+print('Personne mise de côté pour le test :', PERSONNE_TEST or 'aucune (il faut au moins 3 personnes)')
+display(pd.DataFrame([{'ensemble': k, 'enregistrements': v[0], 'phrases différentes': v[1]}
+                      for k, v in sorted(comptes.items())]))
+n_phrases_appr = comptes.get('entrainement', (0, 0))[1]
+if n_phrases_appr < 40 or not validation or not test:
+    raise RuntimeError('Trop peu de phrases pour un essai (%d phrases d\'entraînement). Il en faut au moins 40, '
+                       'et 150 ou plus sont conseillées. Enregistrez davantage, puis relancez.' % n_phrases_appr)
+if n_phrases_appr < 150:
+    print('ATTENTION : seulement %d phrases d\'entraînement. Les scores seront très instables ; '
+          'on conseille au moins 150 phrases (idéalement les 300 du corpus).' % n_phrases_appr)
+pd.set_option('display.max_colwidth', 80)
+display(pd.DataFrame(entrainement)[['id_phrase', 'code_locuteur', 'waci', 'francais']].head(10))
+'''))
+    c.append(md(r'''
+### Étape 12 – Charger le traducteur NLLB-200
+Téléchargement de `facebook/nllb-200-distilled-600M` (2,5 Go) depuis Hugging Face, chargement sur le GPU.
+Le Waci n'existe pas dans NLLB : on lui donne le code de l'**éwé** (`ewe_Latn`), langue gbe voisine que NLLB connaît.
+Le chiffre « morceaux inconnus » doit être proche de 0 % : il vérifie que les lettres `ɖ ɛ ɔ ŋ`… sont bien lues.
+'''))
+    c.append(code(r'''
+# Ce que fait cette cellule : installe sacrebleu (calcul des scores) et charge NLLB-200 sur le GPU.
+# Durée : 2 à 5 minutes (téléchargement de 2,5 Go).
+subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'sacrebleu>=2.4,<3'], check=True)
+import traduction_nllb as tn
+importlib.reload(tn)
+modele, tok, DEVICE = tn.charger_nllb()
+print('Morceaux inconnus dans le Waci écrit : %.2f %%' % (100 * tn.part_inconnus(tok, [p['waci'] for p in paires])))
+'''))
+    c.append(md(r'''
+### Étape 13 – Mesure AVANT affinage (NLLB tel quel)
+On traduit les enregistrements du **test** et on compare à la phrase française attendue, avec deux scores
+(de 0 à 100, plus haut = mieux) :
+- **BLEU** compte les mots et groupes de mots identiques à la phrase attendue. Très sévère : un synonyme compte
+  comme une erreur. Sur des phrases courtes et peu nombreuses, il varie beaucoup.
+- **chrF** compare des morceaux de lettres : plus indulgent (« mangé » et « manger » se ressemblent).
+  C'est le score principal du pilote.
+
+Repères **approximatifs** (avis de l'ingénieur, pas une règle publiée) : en dessous de 10, la traduction est
+presque toujours fausse ; 20 à 40 : on reconnaît souvent des mots ; au-dessus de 50 : souvent compréhensible.
+Seule **votre écoute** (étape 16) dit si le sens est juste.
+'''))
+    c.append(code(r'''
+# Ce que fait cette cellule : traduit le test avec NLLB tel quel et calcule BLEU et chrF.
+# Durée : 1 à 3 minutes.
+def mesurer(nom_colonne):
+    for p, t in zip(test, tn.traduire(modele, tok, [p['waci'] for p in test], DEVICE)):
+        p[nom_colonne] = t
+    res = {'tout le test': test,
+           'phrases jamais vues': [p for p in test if p['ensemble'] == 'test'],
+           'voix jamais entendue (phrases vues)': [p for p in test if p['ensemble'] == 'test_locuteur']}
+    return {k: tn.scores([p[nom_colonne] for p in v], [p['francais'] for p in v]) for k, v in res.items() if v}
+scores_avant = mesurer('traduction_avant')
+for k, s in scores_avant.items():
+    print('AVANT – %-38s : BLEU %5s | chrF %5s | %d enregistrements' % (k, s['bleu'], s['chrf'], s['n']))
+'''))
+    c.append(md(r'''
+### Étape 14 – Affiner NLLB sur nos paires
+Réglages choisis pour **peu de données** (pour éviter d'apprendre par cœur) :
+- au plus `EPOQUES_MAX` passages sur les données ; après chaque passage, on traduit la **validation** ;
+- **arrêt précoce** : on s'arrête si le chrF de validation ne progresse plus pendant `PATIENCE` passages, et on
+  garde le **meilleur** passage (même le modèle de départ, si rien n'a fait mieux) ;
+- vitesse d'apprentissage modérée, « lissage » des réponses, et le tableau des mots du modèle (40 % des nombres)
+  est **gelé** (non modifié).
+Vous pouvez laisser ces valeurs.
+'''))
+    c.append(code(r'''
+# Ce que fait cette cellule : affine NLLB (Waci écrit par la machine -> français) avec arrêt précoce.
+# Durée : 3 à 10 minutes pour 100 à 300 phrases (estimation pour la T4).
+EPOQUES_MAX = 12
+PATIENCE = 3
+TAUX = 1e-4
+TAILLE_LOT = 8
+LISSAGE = 0.1
+GELER_PLONGEMENTS = True
+debut_affinage = time.time()
+historique = tn.affiner(modele, tok, DEVICE, entrainement, validation, epoques_max=EPOQUES_MAX, patience=PATIENCE,
+                        taux=TAUX, taille_lot=TAILLE_LOT, lissage=LISSAGE, geler_plongements=GELER_PLONGEMENTS,
+                        graine=GRAINE, arret_precoce=arret_precoce)
+duree_affinage = time.time() - debut_affinage
+print('Affinage terminé en %.1f min.' % (duree_affinage / 60))
+display(pd.DataFrame(historique))
+'''))
+    c.append(md('### Étape 15 – Mesure APRÈS affinage, sur le même test\nLes résultats sont ajoutés à '
+                '`MONIA_resultats/pilote_scores.csv` (historique de tous les passages).'))
+    c.append(code(r'''
+# Ce que fait cette cellule : traduit le même test avec le modèle affiné, compare AVANT / APRÈS et enregistre.
+# Durée : 1 à 3 minutes.
+import csv
+scores_apres = mesurer('traduction_apres')
+tableau_scores = []
+for k in scores_avant:
+    a, b = scores_avant[k], scores_apres[k]
+    tableau_scores.append({'date': DATE, 'ensemble': k, 'enregistrements': a['n'],
+                           'bleu_avant': a['bleu'], 'bleu_apres': b['bleu'], 'chrf_avant': a['chrf'], 'chrf_apres': b['chrf'],
+                           'phrases_entrainement': comptes.get('entrainement', (0, 0))[1],
+                           'enregistrements_entrainement': len(entrainement),
+                           'meilleure_epoque': max(historique, key=lambda h: h['chrf_validation'])['epoque'],
+                           'modele_asr': ', '.join(modeles_utilises), 'modele_traduction': tn.MODELE_BASE})
+display(pd.DataFrame(tableau_scores))
+chemin_scores = os.path.join(DOSSIER_RESULTATS, 'pilote_scores.csv')
+nouveau = not os.path.exists(chemin_scores)
+with open(chemin_scores, 'a', encoding='utf-8-sig' if nouveau else 'utf-8', newline='') as f:
+    w = csv.DictWriter(f, fieldnames=list(tableau_scores[0]), lineterminator='\n')
+    if nouveau:
+        w.writeheader()
+    w.writerows(tableau_scores)
+from sacrebleu.metrics import CHRF
+_chrf = CHRF()
+for p in test:
+    p['chrf_phrase_apres'] = round(_chrf.sentence_score(p['traduction_apres'], [p['francais']]).score, 1)
+    p['jugement_porteur'] = ''
+COLONNES_TRAD = ['id_phrase', 'ensemble', 'code_locuteur', 'francais', 'waci', 'traduction_avant', 'traduction_apres',
+                 'chrf_phrase_apres', 'jugement_porteur', 'uid']
+chemin_trad = os.path.join(DOSSIER_RESULTATS, 'pilote_traductions_%s.csv' % DATE)
+with open(chemin_trad, 'w', encoding='utf-8-sig', newline='') as f:
+    w = csv.DictWriter(f, fieldnames=COLONNES_TRAD, extrasaction='ignore', lineterminator='\n')
+    w.writeheader()
+    w.writerows(sorted(test, key=lambda p: (p['id_phrase'], p['code_locuteur'])))
+print('Écrit :', chemin_scores)
+print('Écrit :', chemin_trad, '(colonne jugement_porteur à remplir si vous voulez)')
+'''))
+    c.append(md(r'''
+### Étape 16 – Écouter et juger (à faire par le porteur)
+Pour chaque enregistrement du test : la phrase française **attendue**, ce que la machine a **écrit en Waci**, la
+traduction **avant** et **après** affinage, et l'audio. Demandez-vous : « la traduction après affinage a-t-elle le
+**même sens** que la phrase attendue ? » Notez vos impressions (par exemple « juste », « à moitié », « faux ») dans
+la colonne `jugement_porteur` du fichier `pilote_traductions_<date>.csv` (Drive → MONIA_resultats → ouvrir avec
+Google Sheets).
+'''))
+    c.append(code(r'''
+# Ce que fait cette cellule : affiche le tableau d'écoute du test (phrase attendue, traductions, audio).
+# Durée : quelques secondes (+ 1 s par audio lu dans le Drive).
+from IPython.display import Audio, HTML
+import html
+MAX_ECOUTE = 60   # nombre maximal de lignes affichées
+for p in sorted(test, key=lambda p: (p['id_phrase'], p['code_locuteur']))[:MAX_ECOUTE]:
+    display(HTML('<hr><p><b>%s</b> (%s, %s)<br>Attendu : <b>%s</b><br>Waci écrit par la machine : <code>%s</code>'
+                 '<br>Avant : %s<br>Après : <b>%s</b> (chrF %.0f)</p>'
+                 % (p['id_phrase'], p['code_locuteur'], 'phrase jamais vue' if p['ensemble'] == 'test' else
+                    'voix jamais entendue', html.escape(p['francais']), html.escape(p['waci']),
+                    html.escape(p['traduction_avant']), html.escape(p['traduction_apres']), p['chrf_phrase_apres'])))
+    display(Audio(filename=p['chemin_drive']))
+if len(test) > MAX_ECOUTE:
+    print('... %d autres lignes dans le fichier pilote_traductions.' % (len(test) - MAX_ECOUTE))
+'''))
+    c.append(md(r'''
+### Étape 17 – Ranger le modèle affiné dans le Drive
+Dossier **Mon Drive → MONIA_modeles → nllb600M_waci_fr_<date>** (un nouveau dossier à chaque passage, rien n'est
+écrasé), avec le fichier `INFO_MODELE.md` (modèle de départ, **licence CC-BY-NC 4.0**, données, réglages, scores).
+Taille : environ 1,2 Go (poids enregistrés en demi-précision). Pensez à supprimer vous-même les anciens dossiers
+inutiles si votre Drive (15 Go gratuits) se remplit.
+Mettez `SAUVER_MODELE = False` si le résultat ne vaut pas la place.
+'''))
+    c.append(code(r'''
+# Ce que fait cette cellule : enregistre le modèle affiné + INFO_MODELE.md dans Mon Drive/MONIA_modeles.
+# Durée : 2 à 5 minutes (écriture de 1,2 Go dans le Drive).
+SAUVER_MODELE = True
+if SAUVER_MODELE:
+    dossier_modele = os.path.join(MON_DRIVE, 'MONIA_modeles', 'nllb600M_waci_fr_%s' % DATE)
+    lignes_scores = '\n'.join('| %s | %s | %s | %s | %s | %d |' % (t['ensemble'], t['bleu_avant'], t['bleu_apres'],
+                              t['chrf_avant'], t['chrf_apres'], t['enregistrements']) for t in tableau_scores)
+    info = """# Modèle MONIA : Waci écrit (automatique) -> français
+
+- Date : %s
+- Modèle de départ : %s (Meta), https://huggingface.co/%s
+- **Licence : CC-BY-NC 4.0** (héritée du modèle de départ) : usage NON commercial, avec mention de Meta / NLLB.
+  Meta présente NLLB-200 comme un modèle de recherche, non destiné à la production.
+- Langue source déclarée : `ewe_Latn` (éwé), utilisée pour le Waci écrit par Omnilingual ASR (%s, `wci_Latn`).
+  Langue cible : `fra_Latn`.
+- Texte d'entrée attendu : sortie d'Omnilingual ASR passée par `normaliser_waci` (entrainement/pilote.py) :
+  minuscules, ð/đ -> ɖ, sans ponctuation, espaces simplifiés.
+- Données : %d enregistrements d'entraînement (%d phrases), %d de validation ; projet MONIA, CC BY-NC 4.0.
+- Test (jamais vu) : liste dans MONIA_resultats/decoupage_test.csv ; personne mise de côté : %s.
+- Réglages : époques max %d, patience %d, taux %g, lot %d, lissage %g, plongements gelés : %s ;
+  meilleure époque : %d ; durée : %.1f min ; poids enregistrés en float16.
+
+## Scores sur le test (sacrebleu, BLEU et chrF)
+
+| Ensemble | BLEU avant | BLEU après | chrF avant | chrF après | Enregistrements |
+|---|---|---|---|---|---|
+%s
+
+## Utilisation
+
+```python
+from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+tok = AutoTokenizer.from_pretrained(DOSSIER, src_lang='ewe_Latn', tgt_lang='fra_Latn')
+modele = AutoModelForSeq2SeqLM.from_pretrained(DOSSIER)
+```
+""" % (DATE, tn.MODELE_BASE, tn.MODELE_BASE, ', '.join(modeles_utilises), len(entrainement),
+       comptes.get('entrainement', (0, 0))[1], len(validation), PERSONNE_TEST or 'aucune', EPOQUES_MAX, PATIENCE,
+       TAUX, TAILLE_LOT, LISSAGE, GELER_PLONGEMENTS, tableau_scores[0]['meilleure_epoque'], duree_affinage / 60,
+       lignes_scores)
+    tmp = '/content/modele_affine_%s' % DATE
+    tn.sauvegarder(modele, tok, tmp, info)
+    os.makedirs(os.path.dirname(dossier_modele), exist_ok=True)
+    shutil.copytree(tmp, dossier_modele)   # erreur si le dossier existe déjà : on n'écrase jamais
+    print('Modèle enregistré dans :', dossier_modele)
+    print('Contenu :', ', '.join(sorted(os.listdir(dossier_modele))))
+else:
+    print('Modèle non enregistré (SAUVER_MODELE = False).')
+'''))
+    c.append(md(r'''
+### C'est fini – que regarder et quoi envoyer
+
+1. **Étape 15** : le chrF **après** est-il nettement au-dessus du chrF **avant** ? Si oui, le traducteur a appris
+   quelque chose de nos données. Si l'écart est faible (moins de 5 points), il faut surtout **plus de phrases**.
+2. **Étape 16** : votre écoute. Combien de traductions « après » ont **le bon sens** ?
+3. Envoyez à l'ingénieur : `MONIA_resultats/pilote_scores.csv`, le dernier `pilote_traductions_<date>.csv` (avec
+   vos jugements si possible) et `controle_donnees_pilote.md`.
+
+**Limites à garder en tête** : le test est petit (quelques dizaines d'enregistrements), donc les scores bougent
+beaucoup d'un passage à l'autre ; les erreurs d'Omnilingual ASR s'ajoutent à celles du traducteur ; NLLB n'a
+jamais vu de Waci, seulement de l'éwé.
+'''))
+    return notebook(c, gpu=True)
+
+# ======================================================================================
 # Vérifications
 # ======================================================================================
 
@@ -664,7 +1155,8 @@ def verifier(chemin):
 
 def main():
     sorties = {'00_ranger_les_enregistrements.ipynb': notebook_00(),
-               '01_test_omnilingual_waci.ipynb': notebook_01()}
+               '01_test_omnilingual_waci.ipynb': notebook_01(),
+               '02_pilote_waci_vers_francais.ipynb': notebook_02()}
     total = 0
     for nom, nb in sorties.items():
         chemin = os.path.join(ICI, nom)
