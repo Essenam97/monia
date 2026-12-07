@@ -18,7 +18,7 @@ C'est la condition pour s'en servir comme « texte intermédiaire » afin d'appr
 ## Résultats
 
 **Avis du porteur (seul juge du Waci)** : transcription jugée « très excellente » sur l'exemple vérifié
-(00002 « Bonsoir mon ami. » → `xɔlɔ̃ nye leke ye fɔ̃ ɖo`). Vérification sur une vingtaine de phrases : à compléter.
+(00002 « Bonsoir mon ami. » → `xɔlɔ̃ nye leke ye fɔ̃ ɖo`). Vérification sur une vingtaine de phrases (2026-12-07) : **toutes jugées très bonnes** par le porteur.
 
 **Stabilité d'un même mot (même locuteur)** – sur 33 mots français présents dans au moins 2 phrases testées,
 une même suite de lettres Waci revient dans **toutes** les phrases concernées, et presque jamais ailleurs, pour
