@@ -32,7 +32,9 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
   - 3e locuteur : n'a pas commencé (on avance sans lui).
   - Relancer le notebook 01 (test d'écriture entre deux personnes) quand il y aura au moins 30 phrases en commun.
   - Préparer le sens français → Waci parlé (NLLB inverse + synthèse vocale avec la voix du porteur).
-  - Recueillir les accords écrits des locuteurs (`docs/accord_locuteur.md`).
+  - Accords des locuteurs : se font maintenant dans l'outil de collecte 1.5 (`docs/accord_locuteur.md`) ; les 4 personnes déjà enregistrées le feront au prochain lancement (mettre en ligne la version 1.5).
+  - Demande d'autorisation pour le Nouveau Testament audio en Waci (Faith Comes By Hearing / Wycliffe Bénin) :
+    lettres prêtes (brouillons privés), à envoyer par le porteur ; aucune utilisation sans accord écrit.
   - Validation de l'étape 3 par le porteur.
 - Étape 4 – Collecte élargie, nouvel entraînement à chaque palier.
 - Étape 5 – Application gratuite sur téléphone.

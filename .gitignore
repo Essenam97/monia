@@ -19,3 +19,6 @@ __pycache__/
 
 # Copie de l'outil publiee par l'organisation (outils/publier_outil_org.ps1)
 publication_org/
+
+# Brouillons de lettres (prives)
+docs/lettres/
