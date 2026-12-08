@@ -1,8 +1,8 @@
 # Accord des personnes enregistrées – projet MONIA
 
-**L'accord se fait dans l'outil de collecte** (depuis la version 1.5) : la personne lit ou écoute le texte ci-dessous, coche « J'ai compris et j'accepte », puis enregistre à voix haute « Je m'appelle [surnom], j'accepte que mes enregistrements soient utilisés pour le projet MONIA ». Aucun message séparé n'est nécessaire.
+**L'accord se fait dans l'outil de collecte** (depuis la version 1.5) : la personne lit ou écoute le texte ci-dessous, coche « J'ai compris et j'accepte », puis enregistre à voix haute « Je m'appelle [son vrai prénom et son vrai nom], j'accepte que mes enregistrements soient utilisés pour le projet MONIA » (le vrai nom, depuis l'outil 1.8 : preuve d'accord plus solide). Aucun message séparé n'est nécessaire.
 
-L'enregistrement d'accord est une donnée **PRIVÉE**, puisqu'il contient le surnom :
+L'enregistrement d'accord est une donnée **PRIVÉE**, puisqu'il contient le vrai nom de la personne :
 - dans le Drive, c'est le fichier `ACCORD_…wav` du dossier de la personne ;
 - dans l'export, il se trouve dans `enregistrements/_accords/` ;
 - il ne doit jamais être partagé.
