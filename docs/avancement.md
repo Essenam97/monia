@@ -12,7 +12,7 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
 - **Étape 1 – Recherche** (validée le 2026-12-05) : MMS ne connaît pas le Waci ; Omnilingual ASR (Meta, Apache 2.0)
   le transcrit (`wci_Latn`). Comptes rendus : `docs/recherche/`.
 - **Étape 2 – Outil de collecte + 304 phrases** (validée le 2026-12-05) : application web PC/iPhone
-  (dépôt `Essenam97/-monia-collecte`, version 1.6 avec accord intégré (accord_v2 : enregistrements privés)), envoi automatique vers le Google Drive du porteur,
+  (dépôt `Essenam97/-monia-collecte`, version 1.8 : accord intégré (accord_v2, enregistrements privés, accord vocal avec le vrai nom), bouton « Retirer » une fiche), envoi automatique vers le Google Drive du porteur,
   surnom obligatoire et privé, variantes possibles.
 - **Étape 3 (en partie)** :
   - Test n°1 d'Omnilingual ASR (2026-12-06) : transcriptions jugées très bonnes par le porteur, écriture stable
@@ -45,5 +45,5 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
 
 ## Prochaine action
 
-Le porteur teste l'écran d'accord (version 1.6, texte accord_v2) sur https://monia-waci.github.io (fichier ACCORD dans son Drive),
+Le porteur teste l'écran d'accord (version 1.8, texte accord_v2) sur https://monia-waci.github.io (fichier ACCORD dans son Drive),
 puis partage ce lien aux nouveaux locuteurs. Ensuite : préparation du sens français → Waci parlé.
