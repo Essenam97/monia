@@ -22,3 +22,6 @@ publication_org/
 
 # Brouillons de lettres (prives)
 docs/lettres/
+
+# Comptes rendus de securite (prives : ils decrivent des failles)
+docs/securite/
