@@ -16,3 +16,6 @@ CLAUDE.md
 # Fichiers techniques
 __pycache__/
 *.pyc
+
+# Copie de l'outil publiee par l'organisation (outils/publier_outil_org.ps1)
+publication_org/
