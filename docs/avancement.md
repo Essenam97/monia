@@ -36,7 +36,7 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
   - Demande d'autorisation pour le Nouveau Testament audio en Waci (Faith Comes By Hearing / Wycliffe Bénin) :
     lettres prêtes (brouillons privés), à envoyer par le porteur ; aucune utilisation sans accord écrit.
   - Nouvelle adresse sans nom de personne : https://monia-waci.github.io (organisation GitHub monia-waci, publiée par
-    `outils/publier_outil_org.ps1`) ; le porteur doit rendre le dépôt public puis activer Pages. Ancienne adresse gardée
+    `outils/publier_outil_org.ps1`) ; en ligne et vérifiée le 2026-12-08 (version 1.5). Ancienne adresse gardée
     pour les 4 personnes actuelles.
   - Validation de l'étape 3 par le porteur.
 - Étape 4 – Collecte élargie, nouvel entraînement à chaque palier.
@@ -44,5 +44,5 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
 
 ## Prochaine action
 
-Le porteur rend public le dépôt monia-waci/monia-waci.github.io (Settings → General → Danger Zone → Change visibility)
-puis active Pages ; ensuite vérification du nouveau lien avant de le partager.
+Le porteur teste l'écran d'accord sur https://monia-waci.github.io (fichier ACCORD dans son Drive), puis partage ce lien
+aux nouveaux locuteurs. Décision en réflexion : publier ou non les enregistrements (voir docs/decisions.md).
