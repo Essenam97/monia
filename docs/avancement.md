@@ -1,6 +1,6 @@
 # Avancement du projet MONIA
 
-Dernière mise à jour : 2026-12-08 (accord v2, enregistrements privés)
+Dernière mise à jour : 2026-12-08 (audit de sécurité n°1 de l'outil de collecte)
 
 ## Étape en cours
 
@@ -42,6 +42,11 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
   - Validation de l'étape 3 par le porteur.
 - Étape 4 – Collecte élargie, nouvel entraînement à chaque palier.
 - Étape 5 – Application gratuite sur téléphone.
+
+- Audit de sécurité n°1 de l'outil de collecte (2026-12-08, `docs/securite/2026-12-08_audit_outil_collecte.md`) :
+  corrections prêtes (outil 1.9 + `Code.gs`), non publiées. À faire : redéployer `Code.gs` en gardant la même adresse
+  (marche à suivre dans le compte rendu), publier l'outil 1.9, puis ajouter à l'entraînement une liste des codes
+  locuteurs validés par le porteur (contre les fausses données).
 
 ## Prochaine action
 
