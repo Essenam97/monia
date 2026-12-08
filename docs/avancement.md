@@ -1,6 +1,6 @@
 # Avancement du projet MONIA
 
-Dernière mise à jour : 2026-12-08 (après le pilote n°2)
+Dernière mise à jour : 2026-12-08 (accord v2, enregistrements privés)
 
 ## Étape en cours
 
@@ -12,7 +12,7 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
 - **Étape 1 – Recherche** (validée le 2026-12-05) : MMS ne connaît pas le Waci ; Omnilingual ASR (Meta, Apache 2.0)
   le transcrit (`wci_Latn`). Comptes rendus : `docs/recherche/`.
 - **Étape 2 – Outil de collecte + 304 phrases** (validée le 2026-12-05) : application web PC/iPhone
-  (dépôt `Essenam97/-monia-collecte`, version 1.5 avec accord intégré), envoi automatique vers le Google Drive du porteur,
+  (dépôt `Essenam97/-monia-collecte`, version 1.6 avec accord intégré (accord_v2 : enregistrements privés)), envoi automatique vers le Google Drive du porteur,
   surnom obligatoire et privé, variantes possibles.
 - **Étape 3 (en partie)** :
   - Test n°1 d'Omnilingual ASR (2026-12-06) : transcriptions jugées très bonnes par le porteur, écriture stable
@@ -20,7 +20,8 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
   - Pilote n°1 Waci → français (2026-12-08, 84 phrases d'entraînement) : chaîne Omnilingual → NLLB-600M affiné
     fonctionnelle sur Colab gratuit ; BLEU 1,5 → 4,9, chrF 15,2 → 18,1 sur 10 phrases jamais vues
     (`evaluations/2026-12-08_pilote_1_waci_vers_francais.md`).
-  - Licences : code MIT, données CC BY-NC 4.0 ; dépôt public `Essenam97/monia`.
+  - Licences : code MIT ; liste de phrases CC BY-NC 4.0 ; enregistrements privés, partage sur demande (décision du 2026-12-08) ;
+    dépôt public `Essenam97/monia`.
   - Le porteur a enregistré les 304 phrases.
   - Pilote n°2 (2026-12-08, 244 phrases d'entraînement) : BLEU 1,1 → 12,0, chrF 17,9 → 27,2 sur 35 enregistrements
     jamais vus (`evaluations/2026-12-08_pilote_2_waci_vers_francais.md`).
@@ -44,5 +45,5 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
 
 ## Prochaine action
 
-Le porteur teste l'écran d'accord sur https://monia-waci.github.io (fichier ACCORD dans son Drive), puis partage ce lien
-aux nouveaux locuteurs. Décision en réflexion : publier ou non les enregistrements (voir docs/decisions.md).
+Le porteur teste l'écran d'accord (version 1.6, texte accord_v2) sur https://monia-waci.github.io (fichier ACCORD dans son Drive),
+puis partage ce lien aux nouveaux locuteurs. Ensuite : préparation du sens français → Waci parlé.
