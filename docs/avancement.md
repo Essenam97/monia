@@ -1,11 +1,11 @@
 # Avancement du projet MONIA
 
-Dernière mise à jour : 2026-12-08
+Dernière mise à jour : 2026-12-08 (après le pilote n°2)
 
 ## Étape en cours
 
-**Étape 3 – Pilote.** Collecte du porteur terminée (304 phrases sur 304). Prochaine mesure du traducteur
-Waci parlé → français sur l'ensemble du corpus.
+**Étape 3 – Pilote.** Collecte du porteur terminée (304 phrases) ; pilote n°2 Waci parlé → français mesuré.
+Reste surtout : d'autres voix, et le sens français → Waci parlé.
 
 ## Terminé
 
@@ -22,11 +22,12 @@ Waci parlé → français sur l'ensemble du corpus.
     (`evaluations/2026-12-08_pilote_1_waci_vers_francais.md`).
   - Licences : code MIT, données CC BY-NC 4.0 ; dépôt public `Essenam97/monia`.
   - Le porteur a enregistré les 304 phrases.
+  - Pilote n°2 (2026-12-08, 244 phrases d'entraînement) : BLEU 1,1 → 12,0, chrF 17,9 → 27,2 sur 35 enregistrements
+    jamais vus (`evaluations/2026-12-08_pilote_2_waci_vers_francais.md`).
 
 ## Reste à faire
 
 - Étape 3 :
-  - Relancer le notebook 02 avec les 304 phrases et comparer à la mesure du 2026-12-08.
   - 2e locuteur (LRZ28) : 10 phrases au 2026-12-08, à poursuivre sur les phrases déjà dites par le porteur.
   - 3e locuteur : n'a pas commencé (on avance sans lui).
   - Relancer le notebook 01 (test d'écriture entre deux personnes) quand il y aura au moins 30 phrases en commun.
@@ -38,6 +39,5 @@ Waci parlé → français sur l'ensemble du corpus.
 
 ## Prochaine action
 
-Le porteur relance le notebook 02
-(https://colab.research.google.com/github/Essenam97/monia/blob/main/entrainement/02_pilote_waci_vers_francais.ipynb),
-puis envoie le .ipynb, `pilote_scores.csv` et le dernier `pilote_traductions_….csv` pour le compte rendu.
+Le porteur décide de la suite de l'étape 3 : faire enregistrer les 304 phrases par le 2e et le 3e locuteur, et lancer
+la préparation du sens français → Waci parlé (synthèse vocale avec sa voix).
