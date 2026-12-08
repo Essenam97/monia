@@ -80,6 +80,40 @@ Seulement si Colab affiche « Votre session a planté après avoir utilisé tout
 dans la cellule de l'étape 9, remplacez `omniASR_LLM_1B_v2` par `omniASR_LLM_300M_v2`,
 puis **Exécution → Tout exécuter**.
 
+## 3 bis. Valider les personnes (fichier `locuteurs_valides.txt`)
+
+Pourquoi : n'importe qui pourrait envoyer de faux enregistrements à votre Drive. Les notebooks 00, 01, 02 et
+`importer_depuis_drive.py` ne gardent donc **que les personnes que vous avez reconnues**, écrites dans
+**Mon Drive → MONIA_resultats → locuteurs_valides.txt** (un code par ligne, par exemple `L3VFQ`).
+Le code est celui de la **personne** : il vaut pour son téléphone et pour son PC. Une ligne qui commence par `#`
+est ignorée. Les accords enregistrés ne servent jamais à l'entraînement.
+
+**La 1re fois** (ou si le fichier a été effacé), le notebook crée ce fichier avec tous les codes actuels
+**désactivés** (un `#` devant chaque code), puis s'arrête avec le message « ARRÊT VOULU ». Ce n'est pas une panne.
+
+Pour activer les codes, sans quitter Colab :
+
+1. Dans la barre de gauche de Colab, cliquez sur l'icône **Dossier** (Fichiers).
+2. Ouvrez `drive` → `MyDrive` → `MONIA_resultats` (cliquez sur le petit triangle devant chaque dossier).
+3. **Double-cliquez** sur `locuteurs_valides.txt` : il s'ouvre dans un panneau à droite.
+4. Pour chaque code que vous **reconnaissez** (une personne que vous avez invitée et dont vous avez écouté
+   l'accord), effacez le `#` et l'espace au début de la ligne. Exemple : `# L3VFQ   (304 prises, 1re le 2026-12-01)`
+   devient `L3VFQ   (304 prises, 1re le 2026-12-01)`. **Laissez le `#`** devant les codes que vous ne connaissez pas.
+5. Faites **Ctrl + S** pour enregistrer, puis **Exécution → Tout exécuter**.
+
+Autre façon, depuis https://drive.google.com (Drive ne sait pas modifier un `.txt` directement) : clic droit
+sur `locuteurs_valides.txt` → **Télécharger** ; ouvrez-le avec le **Bloc-notes**, enlevez les `#`, enregistrez ;
+puis glissez le fichier dans le dossier `MONIA_resultats` de Drive et choisissez **remplacer** le fichier existant
+(pas « conserver les deux » : un fichier `locuteurs_valides (1).txt` serait ignoré).
+
+**Ensuite**, à chaque passage, un code inconnu (absent de la liste) est affiché avec son nombre de prises et la date
+de sa 1re prise, et ses enregistrements sont **ignorés** (jamais supprimés). Si vous le reconnaissez, ajoutez son
+code sur une nouvelle ligne du fichier, puis relancez. Pour retirer une personne, remettez un `#` devant son code.
+
+Sur le PC, `importer_depuis_drive.py` utilise la copie de cette liste que le notebook 00 met dans `MONIA_donnees`
+(elle arrive avec le zip) et la garde dans `enregistrements\locuteurs_valides.txt`. **La liste du Drive fait foi** :
+modifiez-la dans Drive, relancez le notebook 00, puis retéléchargez `MONIA_donnees`.
+
 ## 4. Où trouver les résultats
 
 Allez sur **https://drive.google.com** → **Mon Drive**.
@@ -88,6 +122,7 @@ Allez sur **https://drive.google.com** → **Mon Drive**.
 |---|---|
 | `MONIA_donnees/enregistrements/` | Enregistrements rangés (notebook 00) : `<code_locuteur>/<id>.wav`, `<id>_v2.wav`, `_rejetes/`, `locuteurs.csv` (sans surnom), `journal_rangement.csv` |
 | `MONIA_donnees/controle_donnees.md` | Rapport de contrôle (fichiers vides, trop courts, silences, mauvais format, fichiers manquants) |
+| `MONIA_resultats/locuteurs_valides.txt` | **Vous le remplissez** : codes des personnes validées (partie 3 bis). Copie dans `MONIA_donnees/` (notebook 00) |
 | `MONIA_resultats/test_omnilingual.csv` | Tableau du test : id, phrase française, locuteur, transcription automatique (notebook 01) |
 | `MONIA_resultats/stabilite_phrases.csv` | Même phrase, personnes différentes : ressemblance des transcriptions (0 à 1) |
 | `MONIA_resultats/mots_recurrents.csv` | Mots français (« eau », « marché »…) et suites de lettres Waci qui reviennent |
@@ -121,6 +156,8 @@ python entrainement\importer_depuis_drive.py (Get-ChildItem "$env:USERPROFILE\Do
 3. Le script copie les nouveaux fichiers dans `C:\Users\HP\Desktop\MONIA\enregistrements\`, **sans jamais
    écraser ni supprimer** un fichier existant, puis écrit le rapport `docs\controle_donnees.md`.
    S'il écrit « CONFLIT », rien n'a été touché : prévenez l'ingénieur.
+   S'il écrit « ARRÊT VOULU » : la liste des personnes validées manque, voir la partie 3 bis.
+   Seules les personnes de cette liste sont copiées.
 
 Pour refaire seulement le contrôle des fichiers déjà sur le PC :
 
@@ -178,6 +215,9 @@ transcriptions), soit **moins de 1 dollar US**. Cela demanderait un compte payan
   `python entrainement\construire_notebooks.py`, qui vérifie aussi le JSON et la syntaxe de chaque cellule.
   **Modifier les `.py`, puis relancer ce script** — ne pas modifier les `.ipynb` à la main.
 - Tests (faux fichiers WAV dans un dossier temporaire, sans Internet) :
-  `python -m unittest discover -s entrainement\tests` (outils, transcription avec faux modèle, pilote).
+  `python -m unittest discover -s entrainement\tests` (outils, transcription avec faux modèle, pilote,
+  liste des personnes validées).
+- Liste blanche : `appliquer_liste_valides()` (partie OUTILS de `importer_depuis_drive.py`), cellule
+  `VALIDER_PERSONNES` de `construire_notebooks.py` (étapes 3 bis / 6 bis / 5 bis des notebooks 00 / 01 / 02).
 - `transcrire_omnilingual.py` et `traduction_nllb.py` sont recopiés tels quels dans les notebooks (cellules `%%writefile`).
 - Notebook 02 : la partie « OUTILS » de `pilote.py` est recopiée avec celle de `importer_depuis_drive.py`.

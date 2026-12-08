@@ -108,6 +108,38 @@ del _brut  # on oublie tout de suite les colonnes privées
 print('Onglet prises :', len(lignes_prises) - 1, 'ligne(s) ; onglet locuteurs :', len(lignes_locuteurs) - 1, 'ligne(s).')
 '''
 
+VALIDER_PERSONNES_MD = r'''
+### Étape %s – Garder seulement les personnes que vous avez validées
+Protection contre les fausses données : n'importe qui pourrait envoyer de faux enregistrements à votre Drive.
+On ne garde donc que les personnes écrites dans **Mon Drive → MONIA_resultats → locuteurs_valides.txt**
+(un code par ligne, par exemple `L3VFQ` ; le même code vaut pour le téléphone et le PC de la personne).
+
+- **La 1re fois**, ce fichier n'existe pas : le notebook le crée avec tous les codes actuels **désactivés**
+  (un `#` devant), puis **s'arrête exprès** (message « ARRÊT VOULU »). Ouvrez alors le fichier (icône **Dossier** à
+  gauche → `drive` → `MyDrive` → `MONIA_resultats` → double-clic sur `locuteurs_valides.txt`), enlevez le `#`
+  devant chaque code que vous **reconnaissez**, faites **Ctrl + S**, puis **Exécution → Tout exécuter**.
+- **Ensuite**, un code inconnu (pas dans la liste) est affiché avec son nombre de prises et sa date, et ses
+  enregistrements sont **ignorés**. Si vous le reconnaissez, ajoutez-le à la liste et relancez.
+- Les accords enregistrés (piste « accord ») ne servent **jamais** à l'entraînement.
+'''
+
+VALIDER_PERSONNES = r'''
+# Ce que fait cette cellule : ne garde que les prises des personnes validées par le porteur
+# (Mon Drive > MONIA_resultats > locuteurs_valides.txt). Durée : moins d'une seconde.
+# La 1re fois, le fichier est créé (codes désactivés par un #) et le notebook s'arrête : c'est voulu.
+import os
+CHEMIN_LISTE_VALIDES = os.path.join(MON_DRIVE, 'MONIA_resultats', NOM_LISTE_VALIDES)
+try:
+    prises_validees, PERSONNES_VALIDES, codes_inconnus = appliquer_liste_valides(
+        lignes_vers_dicts(lignes_prises), CHEMIN_LISTE_VALIDES)
+except ListeValidesAbsente:
+    raise RuntimeError('ARRÊT VOULU : remplissez locuteurs_valides.txt (explications juste au-dessus), puis relancez tout.')
+if not PERSONNES_VALIDES:
+    raise RuntimeError('ARRÊT VOULU : aucun code activé dans locuteurs_valides.txt. Enlevez le # devant les codes que '
+                     'vous reconnaissez, Ctrl + S, puis relancez tout.')
+print('Prises gardées (personnes validées) :', len(prises_validees), 'sur', len(lignes_prises) - 1)
+'''
+
 LIRE_PHRASES = r'''
 # Ce que fait cette cellule : récupère la liste des phrases françaises (corpus/phrases.csv).
 # Durée : quelques secondes.
@@ -137,7 +169,8 @@ def notebook_00():
 
 **Ce que fait ce notebook** (aucun GPU nécessaire, environ 5 à 15 minutes selon le nombre de fichiers) :
 
-1. il lit la feuille Google `MONIA_suivi` (onglet « prises ») : **le statut fait foi** ;
+1. il lit la feuille Google `MONIA_suivi` (onglet « prises ») : **le statut fait foi** ; seules les personnes de
+   **MONIA_resultats/locuteurs_valides.txt** (liste validée par vous) sont rangées ;
 2. il copie les fichiers de `MONIA_enregistrements/` vers `MONIA_donnees/enregistrements/` au format du projet :
    - `enregistrements/<code_locuteur>/<id>.wav` (1re façon de dire), `<id>_v2.wav`, `<id>_v3.wav`… (autres façons),
      `<id>_fr.wav` (phrase dite en français, si elle existe) ;
@@ -164,6 +197,8 @@ pour que deux personnes qui auraient choisi le même code ne se mélangent pas.
     c.append(md('### Étape 3 – Charger les outils\nCette cellule contient les fonctions de rangement et de contrôle. '
                 'Il n\'y a rien à modifier.'))
     c.append(code(cellule_outils("Ce que fait cette cellule : charge les fonctions de rangement, de contrôle et de mesure.")))
+    c.append(md(VALIDER_PERSONNES_MD % '3 bis'))
+    c.append(code(VALIDER_PERSONNES))
     c.append(md('### Étape 4 – Charger la liste des phrases'))
     c.append(code(LIRE_PHRASES))
     c.append(md('### Étape 5 – Ranger les fichiers\nCopie seulement ce qui est nouveau. Peut prendre plusieurs minutes '
@@ -176,7 +211,7 @@ DOSSIER_DONNEES = os.path.join(MON_DRIVE, 'MONIA_donnees')
 DOSSIER_ENREG = os.path.join(DOSSIER_DONNEES, 'enregistrements')
 os.makedirs(DOSSIER_ENREG, exist_ok=True)
 bilan = ranger(lignes_vers_dicts(lignes_prises), lignes_vers_dicts(lignes_locuteurs),
-               DOSSIER_SOURCE, DOSSIER_ENREG, ids_phrases=set(phrases))
+               DOSSIER_SOURCE, DOSSIER_ENREG, ids_phrases=set(phrases), personnes_valides=PERSONNES_VALIDES)
 print('Fichiers copiés maintenant :', len(bilan['copies']))
 print('Fichiers déjà rangés avant :', len(bilan['deja_la']))
 print('Fichiers déplacés vers _rejetes (prise rejetée depuis) :', len(bilan['deplacements']))
@@ -192,14 +227,17 @@ with open(os.path.join(DOSSIER_DONNEES, 'problemes_rangement.csv'), 'w', encodin
 # Copie de la liste des phrases à côté des données (utile si Internet manque plus tard)
 if not os.path.exists(os.path.join(DOSSIER_DONNEES, 'phrases.csv')):
     copier_sans_ecraser(CHEMIN_PHRASES, os.path.join(DOSSIER_DONNEES, 'phrases.csv'))
+# Copie de la liste des personnes validées (elle part avec MONIA_donnees quand on le télécharge pour le PC).
+shutil.copyfile(CHEMIN_LISTE_VALIDES, os.path.join(DOSSIER_DONNEES, NOM_LISTE_VALIDES))
 '''))
     c.append(md('### Étape 6 – Contrôler les fichiers et écrire le rapport'))
     c.append(code(r'''
 # Ce que fait cette cellule : vérifie chaque enregistrement rangé et écrit MONIA_donnees/controle_donnees.md.
 # Durée : environ 1 seconde par fichier.
 from IPython.display import Markdown, display
-resultats = controler_dossier(DOSSIER_ENREG, phrases)
-texte = rapport_controle(DOSSIER_ENREG, resultats, bilan['problemes'], phrases, origine='notebook Colab 00')
+resultats = controler_dossier(DOSSIER_ENREG, phrases, PERSONNES_VALIDES)
+texte = rapport_controle(DOSSIER_ENREG, resultats, bilan['problemes'], phrases, origine='notebook Colab 00',
+                         personnes_valides=PERSONNES_VALIDES)
 with open(os.path.join(DOSSIER_DONNEES, 'controle_donnees.md'), 'w', encoding='utf-8') as f:
     f.write(texte + '\n')
 display(Markdown(texte))
@@ -354,12 +392,14 @@ else:
     c.append(code(LIRE_FEUILLE))
     c.append(md('### Étape 6 – Charger les outils (rien à modifier)'))
     c.append(code(cellule_outils("Ce que fait cette cellule : charge les fonctions de choix des enregistrements et de mesure de stabilité.")))
+    c.append(md(VALIDER_PERSONNES_MD % '6 bis'))
+    c.append(code(VALIDER_PERSONNES))
     c.append(md('### Étape 7 – Charger la liste des phrases françaises'))
     c.append(code(LIRE_PHRASES))
     c.append(md(r'''
 ### Étape 8 – Choisir jusqu'à 50 enregistrements
 On garde seulement les prises **actives** de la piste **waci** (le statut de la feuille fait foi), de locuteurs ayant
-donné leur accord. Priorité : phrases dites par plusieurs **personnes** (une personne = un code, même si elle a utilisé
+donné leur accord et validés par vous (étape 6 bis). Priorité : phrases dites par plusieurs **personnes** (une personne = un code, même si elle a utilisé
 PC et iPhone), puis phrases dites en plusieurs façons, puis phrases qui partagent un mot français avec d'autres
 (environ 30 % des places leur sont gardées, pour pouvoir chercher les mots récurrents).
 Chaque fichier choisi est contrôlé (silence, trop court, trop long pour le modèle, mauvais format) ; les fichiers
@@ -374,7 +414,7 @@ MAX_PAR_PHRASE = 4       # au plus 4 enregistrements de la même phrase
 
 accord = {l['code_locuteur'] for l in locuteurs_publics(lignes_vers_dicts(lignes_locuteurs))
           if l['consentement'].strip().lower() == 'oui'}
-prises = [normaliser_prise(d) for d in lignes_vers_dicts(lignes_prises)]
+prises = [normaliser_prise(d) for d in prises_validees]   # seulement les personnes validées (étape 6 bis)
 candidats = []
 for p in prises:
     if p['statut'] != 'active' or p['piste'] != 'waci' or p['code_locuteur'] not in accord:
@@ -653,8 +693,8 @@ def notebook_02():
 
 **Ce que fait ce notebook**, de haut en bas :
 
-1. il lit la feuille `MONIA_suivi` (prises **actives**, piste **waci**, locuteurs dont le consentement est **oui** ;
-   le surnom n'est jamais lu) et contrôle chaque fichier WAV du Drive (vide, trop court, silence, mauvais format) ;
+1. il lit la feuille `MONIA_suivi` (prises **actives**, piste **waci**, locuteurs dont le consentement est **oui** et
+   présents dans votre liste `locuteurs_valides.txt` ; le surnom n'est jamais lu) et contrôle chaque fichier WAV du Drive (vide, trop court, silence, mauvais format) ;
 2. il fait écrire chaque enregistrement Waci par **Omnilingual ASR** (code `wci_Latn`), **sans entraînement**.
    Les transcriptions sont gardées dans **Mon Drive → MONIA_resultats → transcriptions_waci.csv** : la fois
    suivante, seules les **nouvelles** prises sont transcrites ;
@@ -745,12 +785,14 @@ Rien à modifier ; les messages « Writing … » ou « Overwriting … » sont 
                 'des enregistrements, cache, nettoyage du Waci écrit, découpage entraînement / test.'))
     c.append(code(cellule_outils("Ce que fait cette cellule : charge les fonctions de contrôle, de cache, de nettoyage et de découpage.",
                                  modules=('importer_depuis_drive.py', 'pilote.py'))))
+    c.append(md(VALIDER_PERSONNES_MD % '5 bis'))
+    c.append(code(VALIDER_PERSONNES))
     c.append(md('### Étape 6 – Charger la liste des phrases françaises'))
     c.append(code(LIRE_PHRASES))
     c.append(md(r'''
 ### Étape 7 – Choisir et contrôler les enregistrements
 On garde les prises **actives** de la piste **waci**, de locuteurs ayant dit **oui** au consentement (la feuille fait
-foi). Une seule prise par (locuteur, phrase, façon de dire) : la plus récente. Chaque fichier est contrôlé :
+foi) et validés par vous (étape 5 bis). Une seule prise par (locuteur, phrase, façon de dire) : la plus récente. Chaque fichier est contrôlé :
 - **écartés** : fichier vide ou illisible, mauvais format, silence, trop court (< 0,8 s), trop long pour le modèle (≥ 40 s) ;
 - **gardés mais signalés** : son très faible, saturé, anormalement long (30 à 40 s).
 
@@ -765,8 +807,8 @@ DOSSIER_RESULTATS = os.path.join(MON_DRIVE, 'MONIA_resultats')
 os.makedirs(DOSSIER_RESULTATS, exist_ok=True)
 DATE = datetime.datetime.now().strftime('%Y%m%d_%H%M')
 
-trouvees, manquantes = prises_utilisables(lignes_vers_dicts(lignes_prises), lignes_vers_dicts(lignes_locuteurs),
-                                          DOSSIER_SOURCE)
+# prises_validees : seulement les personnes de locuteurs_valides.txt (étape 5 bis)
+trouvees, manquantes = prises_utilisables(prises_validees, lignes_vers_dicts(lignes_locuteurs), DOSSIER_SOURCE)
 print('Prises actives Waci (locuteurs d\'accord) trouvées :', len(trouvees), '| fichiers introuvables :', len(manquantes))
 gardees, ecartees = trier_par_controle(trouvees)
 rapport = rapport_controle_pilote(gardees, ecartees, manquantes, phrases)

@@ -17,7 +17,10 @@ Règles respectées partout :
   - on ne supprime jamais un fichier et on n'écrase jamais un fichier existant (ouverture « xb ») ;
   - le statut de la feuille « prises » fait foi : une prise « rejetee » va dans _rejetes/ ;
   - le surnom (colonne privée de l'onglet « locuteurs ») n'est jamais recopié : locuteurs.csv ne
-    contient que code_locuteur,sexe,tranche_age,region,consentement.
+    contient que code_locuteur,sexe,tranche_age,region,consentement ;
+  - seules les personnes de la liste validée par le porteur (locuteurs_valides.txt) sont gardées :
+    Drive MONIA_resultats/locuteurs_valides.txt, recopiée par le notebook 00 dans MONIA_donnees/, puis
+    sur le PC dans enregistrements\locuteurs_valides.txt (la version venue de Drive fait foi).
 
 Bibliothèque standard Python uniquement (pas de numpy/pandas), pour tourner aussi sur le PC.
 """
@@ -152,6 +155,129 @@ def locuteurs_publics(lignes_locuteurs):
     return sortie
 
 
+# ---------------------------------------------------------------- liste des personnes validées (liste blanche)
+# Protection contre les fausses données (audit de sécurité n°1, 2026-12-08) : n'importe qui peut envoyer une fiche
+# « consentement = oui » et des WAV à la boîte aux lettres Google. On ne garde donc que les personnes que le porteur
+# a reconnues à la main, écrites dans MONIA_resultats/locuteurs_valides.txt (Drive).
+# Un code par ligne = le code « personne » (ex. L3VFQ), SANS l'appareil : la même personne sur PC et iPhone
+# est validée en une seule ligne. Lignes vides et commentaires (#) autorisés.
+
+NOM_LISTE_VALIDES = 'locuteurs_valides.txt'
+
+
+class ListeValidesAbsente(RuntimeError):
+    """La liste des personnes validées n'existait pas : un brouillon vient d'être créé, le porteur doit la remplir."""
+
+
+def lire_liste_valides(chemin):
+    """Ensemble des codes personne validés (en MAJUSCULES), ou None si le fichier n'existe pas.
+    Ce qui suit un # est un commentaire ; seul le 1er mot de chaque ligne compte."""
+    if not os.path.isfile(chemin):
+        return None
+    with open(chemin, 'rb') as f:
+        brut = f.read()
+    try:
+        texte = brut.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        texte = brut.decode('cp1252', errors='replace')  # fichier réenregistré en « ANSI » par un ancien Bloc-notes
+    valides = set()
+    for ligne in texte.splitlines():
+        mots = ligne.split('#', 1)[0].split()
+        if mots:
+            valides.add(mots[0].upper())
+    return valides
+
+
+def est_valide(code_locuteur, valides):
+    """code_locuteur = <code>_<appareil4> ; valide si la PERSONNE (<code>) est dans la liste."""
+    return _personne(code_locuteur).upper() in valides
+
+
+def personnes_des_prises(prises_brutes):
+    """{personne: {'nb': prises hors accord, 'premiere': date de la 1re prise (AAAA-MM-JJ)}}. Jamais le surnom."""
+    stats = {}
+    for d in prises_brutes:
+        if not str(d.get('uid', '')).strip():
+            continue
+        p = normaliser_prise(d)
+        if not p['code']:
+            continue
+        s = stats.setdefault(_personne(p['code_locuteur']), {'nb': 0, 'premiere': ''})
+        if p['piste'] != 'accord':
+            s['nb'] += 1
+        date = p['date'][:10]
+        if date and (not s['premiere'] or date < s['premiere']):
+            s['premiere'] = date
+    return stats
+
+
+def texte_liste_valides(stats):
+    """Brouillon de la liste : en-tête explicatif + chaque code actuel en commentaire (« # CODE »)."""
+    L = ['# MONIA - personnes validées pour l\'entraînement',
+         '#',
+         '# Seuls les enregistrements des personnes écrites ici servent à l\'entraînement.',
+         '# But : ignorer les fausses fiches qu\'un inconnu pourrait envoyer.',
+         '#',
+         '# QUE FAIRE : pour chaque code que vous RECONNAISSEZ (une personne que vous avez invitée',
+         '# et dont vous avez écouté l\'accord), enlevez le signe # au début de la ligne.',
+         '# Laissez le # devant les codes que vous ne connaissez pas. Puis enregistrez le fichier.',
+         '#',
+         '# Exemple :  « # L3VFQ   (304 prises, 1re le 2026-12-01) »  devient',
+         '#            « L3VFQ   (304 prises, 1re le 2026-12-01) »',
+         '#',
+         '# Un code par ligne. Le code est celui de la PERSONNE (sans l\'appareil après le _).',
+         '# Les lignes qui commencent par # sont ignorées.',
+         '']
+    for code in sorted(stats):
+        s = stats[code]
+        L.append('# %-10s (%d prises, 1re le %s)' % (code, s['nb'], s['premiere'] or 'date inconnue'))
+    if not stats:
+        L.append('# (aucun code trouvé pour l\'instant)')
+    return '\n'.join(L) + '\n'
+
+
+MESSAGE_LISTE_CREEE = (
+    'ARRÊT VOULU (ce n\'est pas une panne) : la liste des personnes validées n\'existait pas.\n'
+    'Elle vient d\'être créée : %s\n'
+    'Tous les codes y sont désactivés (un # devant chaque code).\n'
+    'À FAIRE, sans quitter Colab :\n'
+    '  1. à gauche, cliquez sur l\'icône Dossier, puis drive > MyDrive > MONIA_resultats ;\n'
+    '  2. double-cliquez sur %s : il s\'ouvre à droite ;\n'
+    '  3. enlevez le # devant chaque code que vous RECONNAISSEZ (laissez le # devant les autres) ;\n'
+    '  4. Ctrl + S pour enregistrer, puis menu Exécution > Tout exécuter.\n'
+    '(Détails : entrainement/LISEZMOI.md, partie « Valider les personnes ».)')
+
+
+def appliquer_liste_valides(prises_brutes, chemin_liste, afficher=print):
+    """Lit la liste des personnes validées et filtre les prises (lignes brutes de l'onglet « prises »).
+    - liste absente : crée le brouillon (jamais par-dessus un fichier existant) puis lève ListeValidesAbsente ;
+    - codes absents de la liste : affichés (code, nombre de prises, date de 1re prise) et ignorés.
+    Renvoie (prises_gardees, valides, inconnus). Les prises 'accord' sont gardées ici mais restent
+    toujours exclues ensuite (ranger, prises_utilisables, notebook 01)."""
+    stats = personnes_des_prises(prises_brutes)
+    valides = lire_liste_valides(chemin_liste)
+    if valides is None:
+        os.makedirs(os.path.dirname(chemin_liste) or '.', exist_ok=True)
+        with open(chemin_liste, 'x', encoding='utf-8', newline='\n') as f:
+            f.write(texte_liste_valides(stats))
+        message = MESSAGE_LISTE_CREEE % (chemin_liste, NOM_LISTE_VALIDES)
+        afficher(message)
+        raise ListeValidesAbsente(message)
+    inconnus = {c: s for c, s in stats.items() if c.upper() not in valides}
+    gardees = [d for d in prises_brutes
+               if est_valide(code_locuteur_de(d.get('code', ''), d.get('appareil', '')), valides)]
+    afficher('Personnes validées dans la liste : %d (%s)' % (len(valides), ', '.join(sorted(valides)) or 'aucune'))
+    if inconnus:
+        afficher('ATTENTION : %d code(s) absent(s) de la liste, leurs prises sont IGNORÉES :' % len(inconnus))
+        for c in sorted(inconnus):
+            s = inconnus[c]
+            afficher('  - %s : %d prise(s), 1re le %s' % (c, s['nb'], s['premiere'] or 'date inconnue'))
+        afficher('  Si vous reconnaissez un de ces codes, ajoutez-le à %s puis relancez.' % NOM_LISTE_VALIDES)
+    if not valides:
+        afficher('ATTENTION : la liste ne contient aucun code actif (tous ont encore un # devant).')
+    return gardees, valides, inconnus
+
+
 def nom_cible(prise):
     """Nom du fichier rangé : <id>.wav (variante 1), <id>_v<n>.wav, <id>_fr.wav (piste française)."""
     base = prise['id_phrase']
@@ -252,12 +378,15 @@ def ajouter_locuteurs(dossier_enregistrements, locs_publics):
     return nouveaux, differents
 
 
-def ranger(prises_brutes, locuteurs_bruts, dossier_source, dossier_enregistrements, ids_phrases=None, date=None):
+def ranger(prises_brutes, locuteurs_bruts, dossier_source, dossier_enregistrements, ids_phrases=None, date=None,
+           personnes_valides=None):
     """
     Range les fichiers de MONIA_enregistrements/<code_locuteur>/<uid>.wav vers
     enregistrements/<code_locuteur>/<id>[_v<n>].wav (prises actives) ou
     enregistrements/_rejetes/<code_locuteur>/<uid>.wav (prises rejetées).
     Retourne un bilan (dict). Ne supprime et n'écrase jamais rien.
+    personnes_valides : ensemble de codes personne (liste blanche) ; les autres personnes sont ignorées
+    (ni rangées, ni ajoutées à locuteurs.csv). None = pas de filtre (tests anciens seulement).
     """
     date = date or datetime.datetime.now().isoformat(timespec='seconds')
     prises = [normaliser_prise(d) for d in prises_brutes if str(d.get('uid', '')).strip()]
@@ -281,6 +410,8 @@ def ranger(prises_brutes, locuteurs_bruts, dossier_source, dossier_enregistremen
             continue
         if p['piste'] == 'accord':
             continue  # accord vocal du locuteur : donnée privée, jamais rangée avec les données publiables
+        if personnes_valides is not None and not est_valide(p['code_locuteur'], personnes_valides):
+            continue  # personne absente de la liste des personnes validées : ignorée
         if p['piste'] not in ('waci', 'fr'):
             probleme('piste_inconnue', p, 'piste « %s »' % p['piste'])
             continue
@@ -357,7 +488,7 @@ def ranger(prises_brutes, locuteurs_bruts, dossier_source, dossier_enregistremen
     if os.path.isdir(dossier_source):
         for dossier in sorted(os.listdir(dossier_source)):
             chemin = os.path.join(dossier_source, dossier)
-            if not os.path.isdir(chemin):
+            if not os.path.isdir(chemin) or (personnes_valides is not None and not est_valide(dossier, personnes_valides)):
                 continue
             for nom in sorted(os.listdir(chemin)):
                 if nom.lower().endswith('.wav') and (dossier, nom) not in connus:
@@ -365,7 +496,9 @@ def ranger(prises_brutes, locuteurs_bruts, dossier_source, dossier_enregistremen
                                                'uid': nom[:-4], 'detail': 'fichier dans Drive sans ligne dans « prises »'})
 
     ajouter_lignes_csv(os.path.join(dossier_enregistrements, 'journal_rangement.csv'), COLONNES_JOURNAL, journal_ajouts)
-    nouveaux, differents = ajouter_locuteurs(dossier_enregistrements, locuteurs_publics(locuteurs_bruts))
+    locs = [l for l in locuteurs_publics(locuteurs_bruts)
+            if personnes_valides is None or est_valide(l['code_locuteur'], personnes_valides)]
+    nouveaux, differents = ajouter_locuteurs(dossier_enregistrements, locs)
     bilan['nouveaux_locuteurs'] = [l['code_locuteur'] for l in nouveaux]
     for c in differents:
         bilan['problemes'].append({'type': 'locuteur_modifie', 'code_locuteur': c, 'id_phrase': '', 'uid': '',
@@ -434,14 +567,26 @@ def controler_wav(chemin):
 _NOM_RANGE = re.compile(r'^(\d{5})(_fr)?(?:_v(\d+))?\.wav$')
 
 
-def controler_dossier(dossier_enregistrements, phrases=None):
-    """Contrôle tous les WAV actifs rangés (hors _rejetes). Retourne une liste de dicts."""
+def dossiers_non_valides(dossier_enregistrements, personnes_valides):
+    """Dossiers de locuteurs rangés dont la personne n'est pas dans la liste des personnes validées."""
+    if personnes_valides is None or not os.path.isdir(dossier_enregistrements):
+        return []
+    return [loc for loc in sorted(os.listdir(dossier_enregistrements))
+            if not loc.startswith('_') and os.path.isdir(os.path.join(dossier_enregistrements, loc))
+            and not est_valide(loc, personnes_valides)]
+
+
+def controler_dossier(dossier_enregistrements, phrases=None, personnes_valides=None):
+    """Contrôle tous les WAV actifs rangés (hors _rejetes). Retourne une liste de dicts.
+    personnes_valides : si donné, les dossiers des personnes absentes de la liste sont ignorés."""
     resultats = []
     if not os.path.isdir(dossier_enregistrements):
         return resultats
     for loc in sorted(os.listdir(dossier_enregistrements)):
         d = os.path.join(dossier_enregistrements, loc)
         if loc.startswith('_') or not os.path.isdir(d):
+            continue
+        if personnes_valides is not None and not est_valide(loc, personnes_valides):
             continue
         for nom in sorted(os.listdir(d)):
             if not nom.lower().endswith('.wav'):
@@ -466,7 +611,8 @@ def _personne(code_locuteur):
     return code_locuteur.rsplit('_', 1)[0] if '_' in code_locuteur else code_locuteur
 
 
-def rapport_controle(dossier_enregistrements, resultats, problemes_rangement=None, phrases=None, origine=''):
+def rapport_controle(dossier_enregistrements, resultats, problemes_rangement=None, phrases=None, origine='',
+                     personnes_valides=None):
     """Rapport en Markdown (français simple). Aucune donnée privée : seulement des codes."""
     problemes_rangement = problemes_rangement or []
     maintenant = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
@@ -504,6 +650,13 @@ def rapport_controle(dossier_enregistrements, resultats, problemes_rangement=Non
         b = [r for r in a if not r['problemes']]
         d = sum(r['duree_s'] for r in a)
         L.append('| %s | %d | %d | %.1f | %.1f |' % (c, len(a), len(b), d / 60.0, d / len(a) if a else 0))
+    if personnes_valides is not None:
+        ignores = dossiers_non_valides(dossier_enregistrements, personnes_valides)
+        L += ['', '## Liste des personnes validées (%s)' % NOM_LISTE_VALIDES, '',
+              'Personnes validées : %s.' % (', '.join(sorted(personnes_valides)) or 'aucune')]
+        if ignores:
+            L.append('Dossiers rangés plus tôt mais IGNORÉS (personne absente de la liste) : %s. '
+                     'Rien n\'a été supprimé ni déplacé.' % ', '.join(ignores))
     L += ['', '## Problèmes dans les fichiers audio', '']
     pb = [r for r in resultats if r['problemes']]
     if not pb:
@@ -554,16 +707,49 @@ def _extraire_zip(chemin_zip, dossier_temp):
         z.extractall(dossier_temp)
 
 
-def fusionner_vers_pc(source_enreg, dest_enreg):
+def _personne_du_chemin(rel):
+    """'L3VFQ_ab12/00001.wav' ou '_rejetes/L3VFQ_ab12/x.wav' -> code_locuteur du dossier ('' pour les CSV du haut)."""
+    parties = rel.replace(os.sep, '/').split('/')
+    if parties[0] == '_rejetes':
+        parties = parties[1:]
+    return parties[0] if len(parties) >= 2 else ''
+
+
+def personnes_des_dossiers(dossier_enreg):
+    """Sur le PC (pas de feuille Google) : {personne: {'nb': fichiers WAV actifs, 'premiere': 1re date de rangement}}."""
+    stats = {}
+    if not os.path.isdir(dossier_enreg):
+        return stats
+    for loc in sorted(os.listdir(dossier_enreg)):
+        d = os.path.join(dossier_enreg, loc)
+        if loc.startswith('_') or not os.path.isdir(d):
+            continue
+        s = stats.setdefault(_personne(loc), {'nb': 0, 'premiere': ''})
+        s['nb'] += sum(1 for n in os.listdir(d) if n.lower().endswith('.wav'))
+    for l in lire_journal(dossier_enreg):
+        loc = _personne_du_chemin(l.get('fichier', ''))
+        date = (l.get('date') or '')[:10]
+        if loc and _personne(loc) in stats and date:
+            s = stats[_personne(loc)]
+            if not s['premiere'] or date < s['premiere']:
+                s['premiere'] = date
+    return stats
+
+
+def fusionner_vers_pc(source_enreg, dest_enreg, personnes_valides=None):
     """
     Copie l'arborescence enregistrements/ venue de Drive dans celle du PC.
     - rejoue d'abord les déplacements vers _rejetes notés dans le journal ;
     - copie les fichiers absents ; un fichier présent identique est ignoré ; différent = conflit (non touché) ;
     - CSV (locuteurs.csv, journal_rangement.csv) : ajoute seulement les lignes nouvelles.
+    personnes_valides : si donné, rien n'est copié pour les personnes absentes de la liste
+    (fichiers ignorés, lignes de locuteurs.csv ignorées).
     """
-    bilan = {'copies': 0, 'identiques': 0, 'deplaces': 0, 'conflits': [], 'lignes_csv': 0}
+    bilan = {'copies': 0, 'identiques': 0, 'deplaces': 0, 'conflits': [], 'lignes_csv': 0, 'ignores': 0}
     for l in lire_journal(source_enreg):
         if l['action'] != 'deplacement' or not l.get('ancien_fichier'):
+            continue
+        if personnes_valides is not None and not est_valide(_personne_du_chemin(l['fichier']), personnes_valides):
             continue
         ancien = chemin_local(dest_enreg, l['ancien_fichier'])
         nouveau = chemin_local(dest_enreg, l['fichier'])
@@ -575,8 +761,15 @@ def fusionner_vers_pc(source_enreg, dest_enreg):
             src = os.path.join(racine, nom)
             rel = os.path.relpath(src, source_enreg)
             dst = os.path.join(dest_enreg, rel)
+            loc = _personne_du_chemin(rel)
+            if personnes_valides is not None and loc and not est_valide(loc, personnes_valides):
+                bilan['ignores'] += 1
+                continue
             if nom.lower().endswith('.csv'):
-                bilan['lignes_csv'] += _fusionner_csv(src, dst)
+                garder = None
+                if nom == 'locuteurs.csv' and personnes_valides is not None:
+                    garder = lambda ligne: est_valide(ligne.split(',', 1)[0].strip(), personnes_valides)
+                bilan['lignes_csv'] += _fusionner_csv(src, dst, garder)
             elif not os.path.exists(dst):
                 copier_sans_ecraser(src, dst)
                 bilan['copies'] += 1
@@ -587,11 +780,14 @@ def fusionner_vers_pc(source_enreg, dest_enreg):
     return bilan
 
 
-def _fusionner_csv(src, dst):
+def _fusionner_csv(src, dst, garder=None):
+    """garder : fonction ligne -> bool pour filtrer les lignes (hors en-tête) ; None = tout garder."""
     with open(src, encoding='utf-8-sig', newline='') as f:
         lignes_src = [l.rstrip('\r\n') for l in f if l.strip()]
     if not lignes_src:
         return 0
+    if garder is not None:
+        lignes_src = lignes_src[:1] + [l for l in lignes_src[1:] if garder(l)]
     if not os.path.exists(dst):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         with open(dst, 'x', encoding='utf-8', newline='') as g:
@@ -609,13 +805,55 @@ def _fusionner_csv(src, dst):
     return len(nouvelles)
 
 
-def main(arguments):
+MESSAGE_LISTE_CREEE_PC = (
+    'ARRÊT VOULU : la liste des personnes validées (%s) n\'a été trouvée ni dans le zip ni sur le PC.\n'
+    'Un brouillon vient d\'être créé : %s\n'
+    'Le plus simple : lancez le notebook 00 dans Colab ; il crée la liste dans votre Drive\n'
+    '(MONIA_resultats/%s). Enlevez-y le # devant chaque code que vous reconnaissez, relancez le notebook 00,\n'
+    'retéléchargez MONIA_donnees, puis relancez cette commande.\n'
+    '(Pour le PC seulement : ouvrez le brouillon avec le Bloc-notes, enlevez les #, enregistrez et relancez.)')
+
+
+def liste_valides_pc(dossier_donnees, dest):
+    """Sur le PC. La liste venue de Drive (MONIA_donnees/locuteurs_valides.txt dans le zip) fait foi : elle
+    remplace la copie du PC (enregistrements/locuteurs_valides.txt). Renvoie l'ensemble des codes, ou None
+    après avoir créé un brouillon si aucune liste n'existe."""
+    locale = os.path.join(dest, NOM_LISTE_VALIDES)
+    venue = os.path.join(dossier_donnees, NOM_LISTE_VALIDES) if dossier_donnees else ''
+    if venue and os.path.isfile(venue):
+        os.makedirs(dest, exist_ok=True)
+        with open(venue, encoding='utf-8-sig') as f, open(locale, 'w', encoding='utf-8', newline='\n') as g:
+            g.write(f.read())
+        print('Liste des personnes validées reprise de Drive -> %s' % locale)
+    valides = lire_liste_valides(locale)
+    if valides is None:
+        stats = personnes_des_dossiers(os.path.join(dossier_donnees, 'enregistrements') if dossier_donnees else dest)
+        for k, v in personnes_des_dossiers(dest).items():
+            stats.setdefault(k, v)
+        os.makedirs(dest, exist_ok=True)
+        with open(locale, 'x', encoding='utf-8', newline='\n') as f:
+            f.write(texte_liste_valides(stats))
+        print(MESSAGE_LISTE_CREEE_PC % (NOM_LISTE_VALIDES, locale, NOM_LISTE_VALIDES))
+    return valides
+
+
+def afficher_inconnus_pc(stats, valides):
+    inconnus = {c: s for c, s in stats.items() if c.upper() not in valides}
+    if inconnus:
+        print('ATTENTION : %d code(s) absent(s) de la liste, leurs fichiers sont IGNORÉS :' % len(inconnus))
+        for c in sorted(inconnus):
+            print('  - %s : %d fichier(s), 1er rangement le %s' % (c, inconnus[c]['nb'],
+                                                                  inconnus[c]['premiere'] or 'date inconnue'))
+    return inconnus
+
+
+def main(arguments, projet=None):
     import tempfile
     try:
         sys.stdout.reconfigure(errors='replace')
     except AttributeError:
         pass
-    projet = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    projet = projet or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     dest = os.path.join(projet, 'enregistrements')
     if not arguments:
         print('Utilisation : python entrainement\\importer_depuis_drive.py <fichier .zip téléchargé depuis Drive> '
@@ -642,21 +880,32 @@ def main(arguments):
                 print('ERREUR : aucun dossier « enregistrements » dans ce que vous avez donné. '
                       'Téléchargez bien le dossier MONIA_donnees depuis Google Drive.')
                 return 1
-            bilan = fusionner_vers_pc(source, dest)
-            print('Fichiers copiés : %d ; déjà présents : %d ; déplacés vers _rejetes : %d ; lignes CSV ajoutées : %d'
-                  % (bilan['copies'], bilan['identiques'], bilan['deplaces'], bilan['lignes_csv']))
+            valides = liste_valides_pc(os.path.dirname(source), dest)
+            if valides is None:
+                return 2
+            afficher_inconnus_pc(personnes_des_dossiers(source), valides)
+            bilan = fusionner_vers_pc(source, dest, valides)
+            print('Fichiers copiés : %d ; déjà présents : %d ; déplacés vers _rejetes : %d ; lignes CSV ajoutées : %d ; '
+                  'ignorés (personne non validée) : %d'
+                  % (bilan['copies'], bilan['identiques'], bilan['deplaces'], bilan['lignes_csv'], bilan['ignores']))
             for c in bilan['conflits']:
                 print('  CONFLIT (rien n\'a été écrasé) : %s' % c)
             pb = os.path.join(os.path.dirname(source), 'problemes_rangement.csv')
             if os.path.exists(pb):
-                problemes = lire_csv(pb)
+                problemes = [p for p in lire_csv(pb)
+                             if not p.get('code_locuteur') or est_valide(p['code_locuteur'], valides)]
         finally:
             shutil.rmtree(temp, ignore_errors=True)
         origine = 'import sur le PC depuis Google Drive'
+    else:
+        valides = liste_valides_pc(None, dest)
+        if valides is None:
+            return 2
+        afficher_inconnus_pc(personnes_des_dossiers(dest), valides)
     phrases_csv = os.path.join(projet, 'corpus', 'phrases.csv')
     phrases = lire_phrases(phrases_csv) if os.path.exists(phrases_csv) else None
-    resultats = controler_dossier(dest, phrases)
-    texte = rapport_controle(dest, resultats, problemes, phrases, origine)
+    resultats = controler_dossier(dest, phrases, valides)
+    texte = rapport_controle(dest, resultats, problemes, phrases, origine, valides)
     rapport = os.path.join(projet, 'docs', 'controle_donnees.md')
     os.makedirs(os.path.dirname(rapport), exist_ok=True)
     with open(rapport, 'w', encoding='utf-8') as f:

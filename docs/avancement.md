@@ -1,6 +1,6 @@
 # Avancement du projet MONIA
 
-Dernière mise à jour : 2026-12-08 (audit de sécurité n°1 de l'outil de collecte)
+Dernière mise à jour : 2026-12-08 (liste des personnes validées pour l'entraînement)
 
 ## Étape en cours
 
@@ -45,10 +45,14 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
 
 - Audit de sécurité n°1 de l'outil de collecte (2026-12-08, `docs/securite/2026-12-08_audit_outil_collecte.md`) :
   corrections prêtes (outil 1.9 + `Code.gs`), non publiées. À faire : redéployer `Code.gs` en gardant la même adresse
-  (marche à suivre dans le compte rendu), publier l'outil 1.9, puis ajouter à l'entraînement une liste des codes
-  locuteurs validés par le porteur (contre les fausses données).
+  (marche à suivre dans le compte rendu), publier l'outil 1.9.
+- Liste des personnes validées (2026-12-08) : faite dans le code (notebooks 00, 01, 02 régénérés,
+  `importer_depuis_drive.py`, 40 tests OK), non envoyée sur GitHub. À faire par le porteur au prochain lancement
+  du notebook 00 : il crée `MONIA_resultats/locuteurs_valides.txt` et s'arrête ; enlever le `#` devant les codes
+  reconnus (marche à suivre : `entrainement/LISEZMOI.md`, partie 3 bis), puis relancer.
 
 ## Prochaine action
 
 Le porteur teste l'écran d'accord (version 1.8, texte accord_v2) sur https://monia-waci.github.io (fichier ACCORD dans son Drive),
-puis partage ce lien aux nouveaux locuteurs. Ensuite : préparation du sens français → Waci parlé.
+puis partage ce lien aux nouveaux locuteurs. Au prochain passage dans Colab : lancer le notebook 00 et remplir
+`MONIA_resultats/locuteurs_valides.txt` (LISEZMOI, partie 3 bis). Ensuite : préparation du sens français → Waci parlé.
