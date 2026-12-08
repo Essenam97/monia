@@ -53,6 +53,9 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
 
 ## Prochaine action
 
-Le porteur teste l'écran d'accord (version 1.8, texte accord_v2) sur https://monia-waci.github.io (fichier ACCORD dans son Drive),
-puis partage ce lien aux nouveaux locuteurs. Au prochain passage dans Colab : lancer le notebook 00 et remplir
-`MONIA_resultats/locuteurs_valides.txt` (LISEZMOI, partie 3 bis). Ensuite : préparation du sens français → Waci parlé.
+Le porteur lit le résumé de docs/recherche/donnees_et_cadre_legal.md (pistes de données + cadre légal béninois) et décide :
+1. appeler l'APDP (numéro vert 150) pour savoir si une déclaration est nécessaire (collecte de voix, stockage chez Google hors du Bénin) ;
+2. passer ou non à un texte d'accord accord_v3 (manques : contact du responsable, stockage hors du Bénin, durée de conservation, droits d'accès/correction/effacement, plainte à l'APDP, 18 ans et plus) ;
+3. accepter ou non une exception à la règle « on ne supprime jamais » quand une personne demande l'effacement de ses enregistrements (exigé par la loi) ;
+4. essai d'écoute de 20 extraits du corpus Waci de Meta (Omnilingual, CC-BY-4.0).
+En parallèle : faire passer les 4 personnes sur https://monia-waci.github.io ; remplir la liste des personnes reconnues au prochain notebook 00.
