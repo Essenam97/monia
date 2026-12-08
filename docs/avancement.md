@@ -12,7 +12,7 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
 - **Étape 1 – Recherche** (validée le 2026-12-05) : MMS ne connaît pas le Waci ; Omnilingual ASR (Meta, Apache 2.0)
   le transcrit (`wci_Latn`). Comptes rendus : `docs/recherche/`.
 - **Étape 2 – Outil de collecte + 304 phrases** (validée le 2026-12-05) : application web PC/iPhone
-  (dépôt `Essenam97/-monia-collecte`, version 1.4), envoi automatique vers le Google Drive du porteur,
+  (dépôt `Essenam97/-monia-collecte`, version 1.5 avec accord intégré), envoi automatique vers le Google Drive du porteur,
   surnom obligatoire et privé, variantes possibles.
 - **Étape 3 (en partie)** :
   - Test n°1 d'Omnilingual ASR (2026-12-06) : transcriptions jugées très bonnes par le porteur, écriture stable
@@ -32,14 +32,14 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
   - 3e locuteur : n'a pas commencé (on avance sans lui).
   - Relancer le notebook 01 (test d'écriture entre deux personnes) quand il y aura au moins 30 phrases en commun.
   - Préparer le sens français → Waci parlé (NLLB inverse + synthèse vocale avec la voix du porteur).
-  - Accords des locuteurs : se font maintenant dans l'outil de collecte 1.5 (`docs/accord_locuteur.md`) ; les 4 personnes déjà enregistrées le feront au prochain lancement (mettre en ligne la version 1.5).
+  - Accords des locuteurs : se font maintenant dans l'outil de collecte 1.5 (`docs/accord_locuteur.md`) ; les 4 personnes déjà enregistrées le feront au prochain lancement (version 1.5 en ligne sur l'ancienne adresse le 2026-12-08).
   - Demande d'autorisation pour le Nouveau Testament audio en Waci (Faith Comes By Hearing / Wycliffe Bénin) :
     lettres prêtes (brouillons privés), à envoyer par le porteur ; aucune utilisation sans accord écrit.
-  - Validation de l'étape 3 par le porteur.
+  - Nouvelle adresse sans nom de personne : https://monia-waci.github.io (organisation GitHub monia-waci, publiée par`n    `outils/publier_outil_org.ps1`) ; le porteur doit rendre le dépôt public puis activer Pages. Ancienne adresse gardée`n    pour les 4 personnes actuelles.`n  - Validation de l'étape 3 par le porteur.
 - Étape 4 – Collecte élargie, nouvel entraînement à chaque palier.
 - Étape 5 – Application gratuite sur téléphone.
 
 ## Prochaine action
 
-Le porteur décide de la suite de l'étape 3 : faire enregistrer les 304 phrases par le 2e et le 3e locuteur, et lancer
-la préparation du sens français → Waci parlé (synthèse vocale avec sa voix).
+Le porteur rend public le dépôt monia-waci/monia-waci.github.io (Settings → General → Danger Zone → Change visibility)
+puis active Pages ; ensuite vérification du nouveau lien avant de le partager.
