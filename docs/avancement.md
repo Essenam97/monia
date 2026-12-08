@@ -35,7 +35,10 @@ Reste surtout : d'autres voix, et le sens français → Waci parlé.
   - Accords des locuteurs : se font maintenant dans l'outil de collecte 1.5 (`docs/accord_locuteur.md`) ; les 4 personnes déjà enregistrées le feront au prochain lancement (version 1.5 en ligne sur l'ancienne adresse le 2026-12-08).
   - Demande d'autorisation pour le Nouveau Testament audio en Waci (Faith Comes By Hearing / Wycliffe Bénin) :
     lettres prêtes (brouillons privés), à envoyer par le porteur ; aucune utilisation sans accord écrit.
-  - Nouvelle adresse sans nom de personne : https://monia-waci.github.io (organisation GitHub monia-waci, publiée par`n    `outils/publier_outil_org.ps1`) ; le porteur doit rendre le dépôt public puis activer Pages. Ancienne adresse gardée`n    pour les 4 personnes actuelles.`n  - Validation de l'étape 3 par le porteur.
+  - Nouvelle adresse sans nom de personne : https://monia-waci.github.io (organisation GitHub monia-waci, publiée par
+    `outils/publier_outil_org.ps1`) ; le porteur doit rendre le dépôt public puis activer Pages. Ancienne adresse gardée
+    pour les 4 personnes actuelles.
+  - Validation de l'étape 3 par le porteur.
 - Étape 4 – Collecte élargie, nouvel entraînement à chaque palier.
 - Étape 5 – Application gratuite sur téléphone.
 
