@@ -1,8 +1,12 @@
 # Accord des personnes enregistrées – projet MONIA
 
-Chaque personne envoie ce texte au porteur du projet, par écrit (WhatsApp, SMS, e-mail) ou en message vocal, **avant ou au début** de ses enregistrements. Le porteur garde ces messages.
+**Depuis la version 1.5 de l'outil de collecte, l'accord se fait dans l'outil** : la personne lit (ou écoute) ce texte, coche « J'ai compris et j'accepte », puis enregistre à voix haute « Je m'appelle [surnom], j'accepte que mes enregistrements soient utilisés pour le projet MONIA ». Il n'y a plus de message WhatsApp séparé à envoyer. Le texte ci-dessous reste la **référence** (version `accord_v1`, affichée dans l'outil) : si on le change, il faut changer la version dans l'outil.
 
-## Texte à envoyer (à recopier ou à lire à voix haute)
+L'enregistrement d'accord est une donnée PRIVÉE (il contient le surnom) : dans l'export, il est dans `enregistrements/_accords/`, à ne jamais publier. La date et la version du texte sont gardées dans la fiche du locuteur (`accord_date`, `accord_version`).
+
+Les accords déjà reçus par message avant la version 1.5 restent valables ; ces personnes refont aussi l'accord dans l'outil au prochain lancement.
+
+## Texte de l'accord (à recopier ou à lire à voix haute)
 
 > Je m'appelle [surnom]. J'accepte d'enregistrer ma voix en Waci pour le projet MONIA.
 > J'ai compris que :

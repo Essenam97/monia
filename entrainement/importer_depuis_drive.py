@@ -279,6 +279,8 @@ def ranger(prises_brutes, locuteurs_bruts, dossier_source, dossier_enregistremen
         if p['statut'] not in ('active', 'rejetee'):
             probleme('statut_inconnu', p, 'statut « %s »' % p['statut'])
             continue
+        if p['piste'] == 'accord':
+            continue  # accord vocal du locuteur : donnée privée, jamais rangée avec les données publiables
         if p['piste'] not in ('waci', 'fr'):
             probleme('piste_inconnue', p, 'piste « %s »' % p['piste'])
             continue
